@@ -19,6 +19,7 @@ on:
       - "site/**"
       - "docs/**"
       - "scripts/build-site.py"
+      - "scripts/test-pro-site.py"
       - "scripts/site_docs.py"
       - "docs-site/**"
       - "scripts/site-i18n.json"
@@ -98,7 +99,11 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - run: python3 scripts/test-pro-site.py
       - run: python3 scripts/build-site.py
+        env:
+          PRO_CHECKOUT_1: ${{ vars.PRO_CHECKOUT_1 }}
+          PRO_CHECKOUT_5: ${{ vars.PRO_CHECKOUT_5 }}
 
       - name: Download the skin previews
         uses: actions/download-artifact@v5

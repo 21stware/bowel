@@ -92,6 +92,7 @@ jobs:
       - name: Check the tag and the signing secrets
         if: env.PUBLISH == 'true'
         env:
+          PRO_DEPLOY_KEY: ${{ secrets.PRO_DEPLOY_KEY }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ steps.version.outputs.version }}
           MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
@@ -121,7 +122,7 @@ jobs:
             exit 1
           fi
           missing=0
-          for name in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD NOTARY_KEY_P8 NOTARY_KEY_ID NOTARY_ISSUER \
+          for name in PRO_DEPLOY_KEY MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD NOTARY_KEY_P8 NOTARY_KEY_ID NOTARY_ISSUER \
             ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD \
             PACKAGES_GPG_PRIVATE_KEY PACKAGES_DEPLOY_KEY HOMEBREW_TAP_DEPLOY_KEY AUR_SSH_PRIVATE_KEY MYGO_UPDATER_PRIVATE_KEY; do
             if [ -z "${!name}" ]; then
@@ -165,6 +166,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache: false
 
       - name: Fetch the mihomo core and geo data
         env:
@@ -191,6 +193,10 @@ jobs:
           rm "$RUNNER_TEMP/certificate.p12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" >/dev/null
           security list-keychains -d user | xargs security list-keychains -d user -s "$keychain"
+
+      - uses: ./.github/actions/overlay
+        with:
+          deploy-key: ${{ secrets.PRO_DEPLOY_KEY }}
 
       - name: Build, sign and notarize
         if: env.PUBLISH == 'true'
@@ -240,6 +246,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache: false
 
       - name: Install NSIS, for the Windows installer
         if: matrix.goos == 'windows'
@@ -251,6 +258,11 @@ jobs:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
         run: ./scripts/fetch-core.sh
+
+      - uses: ./.github/actions/overlay
+        if: matrix.goos == 'windows'
+        with:
+          deploy-key: ${{ secrets.PRO_DEPLOY_KEY }}
 
       - name: Build
         env:
@@ -294,6 +306,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache: false
 
       - uses: actions/setup-java@v6
         with:
@@ -346,6 +359,10 @@ jobs:
           jq --arg ks "$RUNNER_TEMP/release.keystore" --arg alias "$ANDROID_KEY_ALIAS" \
             '.android += {keystore: $ks, keyAlias: $alias}' mygo.json >"$RUNNER_TEMP/mygo.json"
           mv "$RUNNER_TEMP/mygo.json" mygo.json
+
+      - uses: ./.github/actions/overlay
+        with:
+          deploy-key: ${{ secrets.PRO_DEPLOY_KEY }}
 
       - name: Build the app
         env:

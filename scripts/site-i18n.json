@@ -1769,16 +1769,6 @@
     "ja": "macOS、Windows、Android 向けの Bowel Pro",
     "ko": "macOS, Windows, Android용 Bowel Pro"
   },
-  "Three more tools for Bowel on macOS, Windows and Android: switching by Wi-Fi, scripts and modules. Everything Bowel does today stays free.": {
-    "zh-Hant": "為 macOS、Windows、Android 上的 Bowel 多加三樣工具：依 Wi-Fi 切換、指令稿和模組。Bowel 現有的功能全部維持免費。",
-    "ja": "macOS、Windows、Android の Bowel に、Wi-Fi ごとの切り替え、スクリプト、モジュールの 3 つを追加します。今ある機能はすべて無料のままです。",
-    "ko": "macOS, Windows, Android의 Bowel에 Wi-Fi별 전환, 스크립트, 모듈 세 가지를 더합니다. 지금 있는 기능은 모두 그대로 무료입니다."
-  },
-  "All three tools, including the ones still being made": {
-    "zh-Hant": "三樣工具全部包含，還在做的也算在內",
-    "ja": "3 つすべて。開発中のものも含みます",
-    "ko": "세 가지 모두, 아직 만드는 중인 것도 포함"
-  },
   "Your money back within 14 days, for any reason": {
     "zh-Hant": "14 天內可全額退款，不問理由",
     "ja": "14 日以内なら理由を問わず全額返金",
@@ -1789,20 +1779,10 @@
     "ja": "まだ販売していません",
     "ko": "아직 판매 전입니다"
   },
-  "It goes on sale when switching by Wi-Fi is ready. We'll say so on <a href=\"https://t.me/+BI3KVgBn7SE3YjVh\">Telegram</a>.": {
-    "zh-Hant": "依 Wi-Fi 切換做好後就開賣，屆時會在 <a href=\"https://t.me/+BI3KVgBn7SE3YjVh\">Telegram</a> 通知。",
-    "ja": "Wi-Fi ごとの切り替えができしだい販売を始め、<a href=\"https://t.me/+BI3KVgBn7SE3YjVh\">Telegram</a> でお知らせします。",
-    "ko": "Wi-Fi별 전환이 준비되면 판매를 시작하고 <a href=\"https://t.me/+BI3KVgBn7SE3YjVh\">Telegram</a>에서 알려 드립니다."
-  },
   "What you get": {
     "zh-Hant": "你會得到什麼",
     "ja": "できること",
     "ko": "포함된 기능"
-  },
-  "Comes first": {
-    "zh-Hant": "最先推出",
-    "ja": "最初に出る機能",
-    "ko": "가장 먼저"
   },
   "Switch by Wi-Fi": {
     "zh-Hant": "依 Wi-Fi 切換",
@@ -1843,36 +1823,6 @@
     "zh-Hant": "照你平常的設定",
     "ja": "いつもの設定",
     "ko": "평소 설정 그대로"
-  },
-  "Next": {
-    "zh-Hant": "接著推出",
-    "ja": "次に出る機能",
-    "ko": "그다음"
-  },
-  "macOS and Windows first": {
-    "zh-Hant": "先支援 macOS 和 Windows",
-    "ja": "macOS と Windows から",
-    "ko": "macOS와 Windows부터"
-  },
-  "Scripts": {
-    "zh-Hant": "指令稿",
-    "ja": "スクリプト",
-    "ko": "스크립트"
-  },
-  "Change requests and responses with your own JavaScript, on the sites you pick, or run a script at set times.": {
-    "zh-Hant": "用自己寫的 JavaScript，修改你選定的網站的請求和回應，或在固定時間執行指令稿。",
-    "ja": "自分で書いた JavaScript で、選んだサイトのリクエストとレスポンスを書き換えたり、決まった時刻にスクリプトを動かしたりできます。",
-    "ko": "직접 쓴 JavaScript로 선택한 사이트의 요청과 응답을 바꾸거나, 정해진 시간에 스크립트를 실행합니다."
-  },
-  "Modules": {
-    "zh-Hant": "模組",
-    "ja": "モジュール",
-    "ko": "모듈"
-  },
-  "Keep rules, rewrites and scripts that belong together in one file. Turn it on with one switch, or pass it to someone else.": {
-    "zh-Hant": "把相關的規則、改寫和指令稿放進同一個檔案，一個開關就能啟用，也能傳給別人。",
-    "ja": "関連するルール、書き換え、スクリプトを 1 つのファイルにまとめます。スイッチ 1 つで有効にでき、人に渡すこともできます。",
-    "ko": "함께 쓰는 규칙, 재작성, 스크립트를 파일 하나에 담습니다. 스위치 하나로 켜고, 다른 사람에게 전할 수도 있습니다."
   },
   "What stays free": {
     "zh-Hant": "哪些維持免費",
@@ -1924,16 +1874,6 @@
     "ja": "Bowel に入力する",
     "ko": "Bowel에 입력"
   },
-  "What if scripts or modules never come?": {
-    "zh-Hant": "如果指令稿或模組一直沒推出呢？",
-    "ja": "スクリプトやモジュールが出なかったら？",
-    "ko": "스크립트나 모듈이 끝내 나오지 않으면요?"
-  },
-  "If either isn't out within 12 months of your purchase, write to us and we'll refund you in full, even after the 14 days.": {
-    "zh-Hant": "購買後 12 個月內，只要其中一項還沒推出，寫信給我們就能全額退款，過了 14 天也一樣。",
-    "ja": "購入から 12 か月以内にどちらかが出ていなければ、ご連絡ください。14 日を過ぎていても全額返金します。",
-    "ko": "구매 후 12개월 안에 둘 중 하나라도 나오지 않으면 메일을 보내 주세요. 14일이 지났어도 전액 환불해 드립니다."
-  },
   "Does it cover iPhone, iPad and Linux?": {
     "zh-Hant": "iPhone、iPad 和 Linux 也能用嗎？",
     "ja": "iPhone、iPad、Linux でも使えますか？",
@@ -1974,10 +1914,10 @@
     "ja": "例",
     "ko": "예시"
   },
-  "For Bowel Pro bought on bowel.dev. Last changed December 31, 2026.": {
-    "zh-Hant": "適用於在 bowel.dev 購買的 Bowel Pro。最後更新：2026 年 12 月 31 日。",
-    "ja": "bowel.dev で購入した Bowel Pro に適用されます。最終更新：2026 年 12 月 31 日。",
-    "ko": "bowel.dev에서 구매한 Bowel Pro에 적용됩니다. 마지막 변경: 2026년 12월 31일."
+  "For Bowel Pro bought on bowel.dev. Last changed January 1, 2027.": {
+    "zh-Hant": "適用於在 bowel.dev 購買的 Bowel Pro。最後更新：2027 年 1 月 1 日。",
+    "ja": "bowel.dev で購入した Bowel Pro に適用されます。最終更新：2027 年 1 月 1 日。",
+    "ko": "bowel.dev에서 구매한 Bowel Pro에 적용됩니다. 마지막 변경: 2027년 1월 1일."
   },
   "Who sells it": {
     "zh-Hant": "賣方",
@@ -1993,11 +1933,6 @@
     "zh-Hant": "你買的是什麼",
     "ja": "購入するもの",
     "ko": "구매하는 것"
-  },
-  "A license to use the Bowel Pro features listed on <a href=\"/pro/\">the Bowel Pro page</a>, in Bowel for macOS, Windows and Android. It includes the features that page lists as still to come, when they are ready, and updates to all of them.": {
-    "zh-Hant": "在 macOS、Windows 和 Android 的 Bowel 中，使用 <a href=\"/pro/\">Bowel Pro 頁面</a>所列功能的授權。頁面上標明之後才推出的功能，做好後也包含在內，並包含這些功能的更新。",
-    "ja": "macOS、Windows、Android の Bowel で、<a href=\"/pro/\">Bowel Pro のページ</a>にある機能を使うライセンスです。同じページでこれから出るとしている機能も、完成しだい含まれます。いずれも更新を含みます。",
-    "ko": "macOS, Windows, Android의 Bowel에서 <a href=\"/pro/\">Bowel Pro 페이지</a>에 나온 기능을 쓸 수 있는 라이선스입니다. 그 페이지에 앞으로 나온다고 적힌 기능도 준비되면 포함되며, 모든 기능의 업데이트도 포함됩니다."
   },
   "Bowel Pro is software. It doesn't include internet access, a VPN service, servers or proxy nodes.": {
     "zh-Hant": "Bowel Pro 是軟體，不包含上網服務、VPN 服務、伺服器或代理節點。",
@@ -2099,11 +2034,6 @@
     "ja": "お使いのデバイスで Bowel Pro が説明どおりに動かず、当社が直せないとき。",
     "ko": "사용하는 기기에서 Bowel Pro가 설명대로 작동하지 않고, 당사가 고칠 수 없는 경우"
   },
-  "Scripts or modules aren't out within 12 months of your purchase.": {
-    "zh-Hant": "購買後 12 個月內，指令稿或模組仍未推出。",
-    "ja": "購入から 12 か月以内に、スクリプトまたはモジュールが出ていないとき。",
-    "ko": "구매 후 12개월 안에 스크립트나 모듈이 나오지 않은 경우"
-  },
   "You were charged twice, or didn't make the purchase.": {
     "zh-Hant": "你被重複扣款，或這筆購買不是你本人所為。",
     "ja": "二重に請求されたとき、またはご自身による購入ではないとき。",
@@ -2129,11 +2059,6 @@
     "ja": "Bowel Pro は、購入から 14 日以内なら理由を問わず全額返金します。申し込み方法と返金の時期について。",
     "ko": "Bowel Pro는 구매 후 14일 이내에 이유와 상관없이 전액 환불됩니다. 신청 방법과 환불 시기를 안내합니다."
   },
-  "Bowel Pro adds switching by Wi-Fi, JavaScript scripts and modules to Bowel on macOS, Windows and Android. From US$9.99, paid once.": {
-    "zh-Hant": "Bowel Pro 為 macOS、Windows、Android 上的 Bowel 加上依 Wi-Fi 切換、JavaScript 指令稿和模組。US$9.99 起，一次付清。",
-    "ja": "Bowel Pro は、macOS、Windows、Android の Bowel に、Wi-Fi ごとの切り替え、JavaScript のスクリプト、モジュールを加えます。US$9.99 から、買い切りです。",
-    "ko": "Bowel Pro는 macOS, Windows, Android의 Bowel에 Wi-Fi별 전환, JavaScript 스크립트, 모듈을 더합니다. US$9.99부터, 한 번만 결제합니다."
-  },
   "1 device": {
     "zh-Hant": "1 台裝置",
     "ja": "1 台用",
@@ -2154,15 +2079,15 @@
     "ja": "新しいデバイスへいつでも移せます",
     "ko": "언제든 새 기기로 옮길 수 있습니다"
   },
-  "Pay by card or crypto": {
-    "zh-Hant": "刷卡或用加密貨幣付款",
-    "ja": "カードか暗号資産で支払う",
-    "ko": "카드나 암호화폐로 결제"
+  "Pay by card": {
+    "zh-Hant": "刷卡付款",
+    "ja": "カードで支払う",
+    "ko": "카드로 결제"
   },
-  "Stripe takes the payment. For crypto, that is USDC. We never see your card number. Any tax is shown before you pay.": {
-    "zh-Hant": "付款由 Stripe 處理，加密貨幣只收 USDC。我們看不到你的卡號。如有稅金，付款前會列出。",
-    "ja": "支払いは Stripe が処理します。暗号資産は USDC のみです。カード番号が私たちに伝わることはありません。税金がかかる場合は、支払いの前に表示されます。",
-    "ko": "결제는 Stripe가 처리합니다. 암호화폐는 USDC만 받습니다. 저희는 카드 번호를 볼 수 없습니다. 세금이 있으면 결제 전에 표시됩니다."
+  "Stripe takes the payment. We never see your card number. Any tax is shown before you pay.": {
+    "zh-Hant": "付款由 Stripe 處理。我們看不到你的卡號。如有稅金，付款前會列出。",
+    "ja": "支払いは Stripe が処理します。カード番号が私たちに伝わることはありません。税金がかかる場合は、支払いの前に表示されます。",
+    "ko": "결제는 Stripe가 처리합니다. 저희는 카드 번호를 볼 수 없습니다. 세금이 있으면 결제 전에 표시됩니다."
   },
   "Paste the key in Bowel's settings, and Bowel Pro is on.": {
     "zh-Hant": "在 Bowel 的設定裡貼上啟用碼，Bowel Pro 就開通了。",
@@ -2228,5 +2153,70 @@
     "zh-Hant": "款項會依你付款的方式退回，刷卡通常需要 5 到 10 個工作天才會入帳。退款送出後，授權即終止。一次購買多個啟用碼時，整筆訂單一起退款。",
     "ja": "お支払いと同じ方法で返金します。カードに反映されるまで、通常 5〜10 営業日かかります。返金の手続きと同時に、ライセンスは終了します。複数のキーをまとめて購入した場合は、注文全体の返金になります。",
     "ko": "결제한 방법 그대로 돌려 드립니다. 카드에 표시되기까지는 보통 영업일 기준 5~10일이 걸립니다. 환불을 보내면 라이선스는 종료됩니다. 키를 여러 개 구매한 주문은 전체를 함께 환불합니다."
+  },
+  "Bowel Pro for macOS, Windows and Android adds switching by Wi-Fi, steady exits and a commercial license. From US$9.99, paid once.": {
+    "zh-Hant": "Bowel Pro 支援 macOS、Windows 和 Android，包含依 Wi-Fi 切換、固定出口和商業授權。一次付清，US$9.99 起。",
+    "ja": "macOS、Windows、Android 向けの Bowel Pro。Wi-Fi ごとの切り替え、出口の固定、商用ライセンスが付いて、買い切り US$9.99 から。",
+    "ko": "macOS, Windows, Android용 Bowel Pro는 Wi-Fi별 전환, 출구 고정, 상업용 라이선스를 제공합니다. US$9.99부터 한 번만 결제하세요."
+  },
+  "Pause Bowel on your home Wi-Fi and resume when you leave. Set your own rules on macOS, Windows and Android.": {
+    "zh-Hant": "連上家裡的 Wi-Fi 就暫停 Bowel，出門後自動恢復。在 macOS、Windows 和 Android 上自訂切換規則。",
+    "ja": "自宅の Wi-Fi では Bowel を一時停止し、外出すると自動で再開。macOS、Windows、Android でルールを設定できます。",
+    "ko": "집 Wi-Fi에 연결하면 Bowel을 일시 정지하고 집을 나서면 자동으로 다시 시작합니다. macOS, Windows, Android에서 규칙을 직접 설정하세요."
+  },
+  "Commercial use included. One key per person.": {
+    "zh-Hant": "包含商業授權，每人一組啟用碼。",
+    "ja": "商用利用も可能です。キーは 1 人につき 1 つです。",
+    "ko": "상업적 이용이 가능합니다. 키는 1인당 하나씩 필요합니다."
+  },
+  "A license for switching by Wi-Fi, steady exits, commercial use and updates to these features in Bowel for macOS, Windows and Android.": {
+    "zh-Hant": "授權你在 macOS、Windows 和 Android 上使用 Bowel 的依 Wi-Fi 切換和固定出口功能，包含商業用途及這些功能的更新。",
+    "ja": "macOS、Windows、Android 版 Bowel の Wi-Fi ごとの切り替えと出口の固定、その更新、商用利用を含むライセンスです。",
+    "ko": "macOS, Windows, Android에서 Bowel의 Wi-Fi별 전환과 출구 고정, 해당 업데이트를 사용할 수 있으며 상업적 이용도 허용됩니다."
+  },
+  "Buy now": {
+    "zh-Hant": "立即購買",
+    "ja": "購入する",
+    "ko": "구매하기"
+  },
+  "Steady exit": {
+    "zh-Hant": "固定出口",
+    "ja": "出口の固定",
+    "ko": "출구 고정"
+  },
+  "Keep AI or any other route group on one node. Bowel measures where it comes out, and only moves the group to a node in the same region.": {
+    "zh-Hant": "讓 AI 或其他路由群組一直用同一個節點。Bowel 會實測它的出口在哪，要換也只換到同一地區的節點。",
+    "ja": "AI などのルートグループで、いつも同じノードを使います。Bowel が出口の地域を測定し、切り替えるのは同じ地域のノードだけです。",
+    "ko": "AI 등 라우팅 그룹이 항상 같은 노드를 쓰게 합니다. Bowel이 출구 위치를 측정하고, 같은 지역의 노드로만 바꿉니다."
+  },
+  "The node works": {
+    "zh-Hant": "節點正常",
+    "ja": "ノードが正常",
+    "ko": "노드가 정상일 때"
+  },
+  "Nothing changes, even if another is faster": {
+    "zh-Hant": "不換，就算有更快的節點",
+    "ja": "もっと速いノードがあっても変えません",
+    "ko": "더 빠른 노드가 있어도 바꾸지 않습니다"
+  },
+  "It goes down": {
+    "zh-Hant": "節點不通",
+    "ja": "ノードが応答しない",
+    "ko": "노드가 끊겼을 때"
+  },
+  "Another node in the same region takes over": {
+    "zh-Hant": "換到同一地區的其他節點",
+    "ja": "同じ地域の別のノードに切り替えます",
+    "ko": "같은 지역의 다른 노드로 바꿉니다"
+  },
+  "None in the region works": {
+    "zh-Hant": "同地區的節點都不通",
+    "ja": "同じ地域のノードがすべて使えない",
+    "ko": "같은 지역의 노드가 모두 끊겼을 때"
+  },
+  "The group stays where it is": {
+    "zh-Hant": "保持原樣，不換地區",
+    "ja": "そのまま。別の地域には切り替えません",
+    "ko": "그대로 둡니다. 다른 지역으로 바꾸지 않습니다"
   }
 }

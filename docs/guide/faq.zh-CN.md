@@ -115,7 +115,7 @@ Bowel 默认用 `doh.pub` 和 `dns.alidns.com` 解析节点的域名。有的服
 
 ## Bowel 是开源的吗？
 
-源码公开，可以阅读，也可以自己编译。但它的许可证 [PolyForm Noncommercial License 1.0.0](../../LICENSE) 不是 OSI 认可的开源许可证：个人和其他非商业用途免费，商业用途（比如在公司里工作时使用）需要[商业授权](../../README.zh-CN.md#许可证)。
+源码公开，可以阅读，也可以自己编译。但它的许可证 [PolyForm Noncommercial License 1.0.0](../../LICENSE) 不是 OSI 认可的开源许可证：个人和其他非商业用途免费，购买 [Bowel Pro](https://bowel.dev/pro/) 即可获得一人份商业授权。
 
 ## 在哪里提问？
 

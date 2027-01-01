@@ -199,7 +199,7 @@ docker run -d --name bowel --restart unless-stopped -p 7899:7899 -v bowel:/data 
 
 **Bowel 会收集数据吗？** 不会。没有遥测、没有统计，也不需要账号。订阅链接、节点和设置都保存在本机 Bowel 的数据目录里，它们和你的流量都不会发给项目方。检查更新时访问的是本仓库的 Releases。
 
-**Bowel 是开源的吗？** 源码公开，可以阅读，也可以自己编译。但它的许可证 [PolyForm Noncommercial License 1.0.0](LICENSE) 不是 OSI 认可的开源许可证：个人和其他非商业用途免费，商业用途（比如在公司里工作时使用）需要[商业授权](#许可证)。
+**Bowel 是开源的吗？** 源码公开，可以阅读，也可以自己编译。但它的许可证 [PolyForm Noncommercial License 1.0.0](LICENSE) 不是 OSI 认可的开源许可证：个人和其他非商业用途免费，购买 [Bowel Pro](https://bowel.dev/pro/) 即可获得一人份商业授权。
 
 ## 命令行
 
@@ -283,7 +283,7 @@ Bowel 原名 Moho。Go 模块仍是 `github.com/oboo/moho`，Bundle ID 仍是 `d
 
 ## 许可证
 
-Bowel 采用 [PolyForm Noncommercial License 1.0.0](LICENSE) 授权，仅限非商业用途。商业授权由运营 Bowel 的 Willingforce LLC 提供：请发邮件至 [support@willingforce.com](mailto:support@willingforce.com)，或[提交 issue](https://github.com/21stware/bowel/issues)。
+Bowel 采用 [PolyForm Noncommercial License 1.0.0](LICENSE) 授权，仅限非商业用途。购买 [Bowel Pro](https://bowel.dev/pro/) 即可获得 Willingforce LLC 提供的 macOS、Windows 和 Android 商业授权。每人需要一个激活码，5 台版也仅限同一人使用。详见[购买条款](https://bowel.dev/terms/)。
 
 Linux 发行版、软件仓库和应用商店可以依照[打包豁免](PACKAGING-EXCEPTION.md)从源码编译并分发 Bowel，分发方是否为商业机构都可以。最终用户拿到的 Bowel 仍仅限非商业用途。豁免以英文原文为准。
 

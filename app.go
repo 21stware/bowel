@@ -498,6 +498,9 @@ func (a *App) start() {
 	a.upd.notify = a.emit
 	a.loadUpdateOutcome(mygo.App.Version())
 	hidden := a.settings.Get().StartHidden && mygo.App.WasOpenedAtLogin()
+	for _, fn := range extraStart {
+		fn(a)
+	}
 	a.startInterface(hidden)
 	startSkinDev()
 	if desktopServices() { // a phone has no tray: mygo would only log that it can't

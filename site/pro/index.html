@@ -1,18 +1,13 @@
 <!DOCTYPE html>
-<!-- Bowel Pro: what it is, its price and how it is bought. Made like
-     ../index.html: see scripts/build-site.py. It isn't on sale yet: when it
-     is, .buy-soon becomes the link to the checkout, and the sentences that say
-     what comes first go. ../terms/ and ../refund/ say the same prices, days and
-     numbers of devices. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><t>Bowel Pro for macOS, Windows and Android</t></title>
-<meta name="description" t-content="Bowel Pro adds switching by Wi-Fi, JavaScript scripts and modules to Bowel on macOS, Windows and Android. From US$9.99, paid once.">
+<meta name="description" t-content="Bowel Pro for macOS, Windows and Android adds switching by Wi-Fi, steady exits and a commercial license. From US$9.99, paid once.">
 <link rel="canonical" href="https://bowel.dev/pro/">
 <meta property="og:title" t-content="Bowel Pro for macOS, Windows and Android">
-<meta property="og:description" t-content="Bowel Pro adds switching by Wi-Fi, JavaScript scripts and modules to Bowel on macOS, Windows and Android. From US$9.99, paid once.">
+<meta property="og:description" t-content="Bowel Pro for macOS, Windows and Android adds switching by Wi-Fi, steady exits and a commercial license. From US$9.99, paid once.">
 <meta property="og:url" content="https://bowel.dev/pro/">
 <!--part:head-->
 </head>
@@ -25,21 +20,20 @@
   <div class="wrap buy">
     <div>
       <h1 class="h1">Bowel Pro</h1>
-      <p class="lede"><t>Three more tools for Bowel on macOS, Windows and Android: switching by Wi-Fi, scripts and modules. Everything Bowel does today stays free.</t></p>
+      <p class="lede"><t>Pause Bowel on your home Wi-Fi and resume when you leave. Set your own rules on macOS, Windows and Android.</t></p>
     </div>
     <div class="buy-card">
       <div class="buy-plans">
-        <p class="buy-price"><b>US$9.99</b> <span><t>1 device</t></span></p>
-        <p class="buy-price"><b>US$19.99</b> <span><t>Up to 5 devices</t></span></p>
+        <p class="buy-price"><b>US$9.99</b> <span><t>1 device</t></span><!--plan:1--><a class="btn line" href="CHECKOUT1"><t>Buy now</t></a><!--/plan--></p>
+        <p class="buy-price"><b>US$19.99</b> <span><t>Up to 5 devices</t></span><!--plan:5--><a class="btn primary" href="CHECKOUT5"><t>Buy now</t></a><!--/plan--></p>
       </div>
       <ul class="points">
-        <li><t>All three tools, including the ones still being made</t></li>
+        <li><t>Commercial use included. One key per person.</t></li>
         <li><t>Paid once, no subscription</t></li>
         <li><t>Move it to a new device whenever you like</t></li>
         <li><t>Your money back within 14 days, for any reason</t></li>
       </ul>
-      <p class="btn line lg buy-soon"><t>Not on sale yet</t></p>
-      <p class="fine"><t>It goes on sale when switching by Wi-Fi is ready. We'll say so on <a href="https://t.me/+BI3KVgBn7SE3YjVh">Telegram</a>.</t></p>
+      <!--soon--><p class="btn line lg buy-soon"><t>Not on sale yet</t></p><!--/soon-->
       <p class="fine"><a href="/terms/"><t>Terms of sale</t></a> · <a href="/refund/"><t>Refund policy</t></a></p>
     </div>
   </div>
@@ -51,7 +45,7 @@
     <div class="bento" style="margin-top:40px">
       <div class="tile wide pro-first">
         <div class="txt">
-          <p class="pro-when"><t>Comes first</t> <span class="tag-os">macOS · Windows · Android</span></p>
+          <p class="pro-when"><span class="tag-os">macOS · Windows · Android</span></p>
           <h3><t>Switch by Wi-Fi</t></h3>
           <p><t>Tell Bowel what to do on each network. When you join it, Bowel pauses, changes mode or gives a route group another node, and puts things back when you leave.</t></p>
         </div>
@@ -61,15 +55,17 @@
           <div><dt><t>Any other network</t></dt><dd><t>Your usual settings</t></dd></div>
         </dl>
       </div>
-      <div class="tile s6 small">
-        <p class="pro-when"><t>Next</t> <span class="tag-os"><t>macOS and Windows first</t></span></p>
-        <h3><t>Scripts</t></h3>
-        <p><t>Change requests and responses with your own JavaScript, on the sites you pick, or run a script at set times.</t></p>
-      </div>
-      <div class="tile s6 small">
-        <p class="pro-when"><t>Next</t> <span class="tag-os"><t>macOS and Windows first</t></span></p>
-        <h3><t>Modules</t></h3>
-        <p><t>Keep rules, rewrites and scripts that belong together in one file. Turn it on with one switch, or pass it to someone else.</t></p>
+      <div class="tile wide pro-first">
+        <div class="txt">
+          <p class="pro-when"><span class="tag-os">macOS · Windows · Android</span></p>
+          <h3><t>Steady exit</t></h3>
+          <p><t>Keep AI or any other route group on one node. Bowel measures where it comes out, and only moves the group to a node in the same region.</t></p>
+        </div>
+        <dl class="nets" t-aria-label="An example">
+          <div><dt><t>The node works</t></dt><dd><t>Nothing changes, even if another is faster</t></dd></div>
+          <div><dt><t>It goes down</t></dt><dd><t>Another node in the same region takes over</t></dd></div>
+          <div><dt><t>None in the region works</t></dt><dd><t>The group stays where it is</t></dd></div>
+        </dl>
       </div>
     </div>
   </div>
@@ -87,8 +83,7 @@
           <tr><th scope="row"><t>Viewing and rewriting requests, on a computer</t></th><td class="yes"><t>Yes</t></td><td class="yes"><t>Yes</t></td></tr>
           <tr><th scope="row"><t>Command line, Docker and the MCP server</t></th><td class="yes"><t>Yes</t></td><td class="yes"><t>Yes</t></td></tr>
           <tr><th scope="row"><t>Switch by Wi-Fi</t></th><td class="no"><t>No</t></td><td class="yes"><t>Yes</t></td></tr>
-          <tr><th scope="row"><t>Scripts</t></th><td class="no"><t>No</t></td><td class="yes"><t>Yes</t></td></tr>
-          <tr><th scope="row"><t>Modules</t></th><td class="no"><t>No</t></td><td class="yes"><t>Yes</t></td></tr>
+          <tr><th scope="row"><t>Steady exit</t></th><td class="no"><t>No</t></td><td class="yes"><t>Yes</t></td></tr>
         </tbody>
       </table>
     </div>
@@ -100,7 +95,7 @@
   <div class="wrap">
     <h2 class="h2"><t>How buying works</t></h2>
     <div class="steps">
-      <div class="step"><h3><t>Pay by card or crypto</t></h3><p><t>Stripe takes the payment. For crypto, that is USDC. We never see your card number. Any tax is shown before you pay.</t></p></div>
+      <div class="step"><h3><t>Pay by card</t></h3><p><t>Stripe takes the payment. We never see your card number. Any tax is shown before you pay.</t></p></div>
       <div class="step"><h3><t>Get your key by email</t></h3><p><t>It goes to the address you give at checkout. There is no account to make.</t></p></div>
       <div class="step"><h3><t>Enter it in Bowel</t></h3><p><t>Paste the key in Bowel's settings, and Bowel Pro is on.</t></p></div>
     </div>
@@ -111,7 +106,6 @@
   <div class="wrap">
     <h2 class="h2 center"><t>Questions</t></h2>
     <div class="faq">
-      <details><summary><t>What if scripts or modules never come?</t></summary><p><t>If either isn't out within 12 months of your purchase, write to us and we'll refund you in full, even after the 14 days.</t></p></details>
       <details><summary><t>Does it cover iPhone, iPad and Linux?</t></summary><p><t>No. This license is for macOS, Windows and Android.</t></p></details>
       <details><summary><t>Do I need it for the nodes?</t></summary><p><t>No, and it doesn't come with any. Bowel is software: it has no servers or nodes of its own, free or paid. You add those from your own provider.</t></p></details>
       <details><summary><t>Can I use it at work?</t></summary><p><t>Yes. Bowel Pro lets you use all of Bowel at work. A company needs one key for each person.</t></p></details>

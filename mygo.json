@@ -25,7 +25,8 @@
       "bin/dev.moho.app.core.bin": "core.entitlements.plist"
     },
     "infoPlist": {
-      "NSCameraUsageDescription": "bowel 用摄像头扫描订阅或节点的二维码。"
+      "NSCameraUsageDescription": "bowel 用摄像头扫描订阅或节点的二维码。",
+      "NSLocationWhenInUseUsageDescription": "Bowel 要知道连的是哪个 Wi-Fi，才能按你的规则切换。不记录位置，也不发出去。\nBowel needs to know which Wi-Fi you are on to follow your rules. Your location is not kept or sent."
     }
   },
   "ios": {

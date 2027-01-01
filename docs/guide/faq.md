@@ -115,7 +115,7 @@ No. It has no telemetry, no analytics and no account. Subscription links, nodes 
 
 ## Is Bowel open source?
 
-Its source is public, and you can read it and build it. Its license, the [PolyForm Noncommercial License 1.0.0](../../LICENSE), is not an OSI open-source license, though: Bowel is free for personal and other noncommercial use, and commercial use, such as work for a company, needs a [commercial license](../../README.md#license).
+Its source is public, and you can read it and build it. Its license, the [PolyForm Noncommercial License 1.0.0](../../LICENSE), is not an OSI open-source license, though: Bowel is free for personal and other noncommercial use, and [Bowel Pro](https://bowel.dev/pro/) includes a commercial license for one person.
 
 ## Where do I ask?
 

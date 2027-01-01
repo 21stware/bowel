@@ -202,7 +202,7 @@ En hızlı düğümün neden ChatGPT'yi açamadığı gibi daha fazlası [belgel
 
 **Bowel herhangi bir veri topluyor mu?** Hayır. Telemetri, analitik ve hesap yoktur. Abonelik bağlantıları, düğümler ve ayarlar cihazınızdaki Bowel veri klasöründe kalır ve bunlar ya da trafiğiniz hakkında projeye hiçbir şey gönderilmez. Güncellemeler bu deponun sürümlerine karşı kontrol edilir.
 
-**Bowel açık kaynak mı?** Kaynak kodu herkese açıktır; okuyabilir ve derleyebilirsiniz. Ancak lisansı olan [PolyForm Noncommercial License 1.0.0](LICENSE) bir OSI açık kaynak lisansı değildir: Bowel kişisel ve diğer ticari olmayan kullanımlar için ücretsizdir; bir şirket için çalışma gibi ticari kullanımlar için [ticari lisans](#lisans) gerekir.
+**Bowel açık kaynak mı?** Kaynak kodu herkese açıktır; okuyabilir ve derleyebilirsiniz. Ancak lisansı olan [PolyForm Noncommercial License 1.0.0](LICENSE) bir OSI açık kaynak lisansı değildir: Bowel kişisel ve diğer ticari olmayan kullanımlar için ücretsizdir; [Bowel Pro](https://bowel.dev/pro/) kişi başına bir ticari lisans içerir.
 
 ## Komut satırı
 
@@ -284,7 +284,7 @@ Bowel eskiden Moho olarak adlandırılıyordu. Go modülü hâlâ `github.com/ob
 
 ## Lisans
 
-Bowel, yalnızca ticari olmayan kullanıma izin veren [PolyForm Noncommercial License 1.0.0](LICENSE) altında lisanslanmıştır. Ticari lisansları, Bowel'ı işleten Willingforce LLC verir: [support@willingforce.com](mailto:support@willingforce.com) adresine yazın veya [bir issue açın](https://github.com/21stware/bowel/issues).
+Bowel, yalnızca ticari olmayan kullanıma izin veren [PolyForm Noncommercial License 1.0.0](LICENSE) altında lisanslanmıştır. [Bowel Pro](https://bowel.dev/pro/) macOS, Windows ve Android için Willingforce LLC tarafından verilen ticari lisansı içerir. Beş cihazlık planda da her kişi için ayrı bir anahtar gerekir. [Satış koşulları](https://bowel.dev/terms/).
 
 Linux dağıtımları, paket depoları ve uygulama mağazaları, bir işletme olup olmadıklarına bakılmaksızın [paketleme istisnası](PACKAGING-EXCEPTION.md) kapsamında Bowel'ı kaynaktan derleyip dağıtabilir. Kullanıcıları yine Bowel'ı yalnızca ticari olmayan amaçlarla edinir.
 

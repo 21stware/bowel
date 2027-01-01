@@ -199,7 +199,7 @@ More, such as why the fastest node can't open ChatGPT, are in the [docs](https:/
 
 **Does Bowel collect any data?** No. It has no telemetry, no analytics and no account. Subscription links, nodes and settings stay in Bowel's data folder on your device, and nothing about them or your traffic is sent to the project. Updates are checked against this repository's releases.
 
-**Is Bowel open source?** Its source is public, and you can read it and build it. Its license, the [PolyForm Noncommercial License 1.0.0](LICENSE), is not an OSI open-source license, though: Bowel is free for personal and other noncommercial use, and commercial use, such as work for a company, needs a [commercial license](#license).
+**Is Bowel open source?** Its source is public, and you can read it and build it. Its license, the [PolyForm Noncommercial License 1.0.0](LICENSE), is not an OSI open-source license, though: Bowel is free for personal and other noncommercial use, and [Bowel Pro](https://bowel.dev/pro/) includes a commercial license for one person.
 
 ## Command line
 
@@ -283,7 +283,7 @@ Bowel was called Moho. The Go module is still `github.com/oboo/moho` and the bun
 
 ## License
 
-Bowel is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE), which allows noncommercial use only. Commercial licenses are issued by Willingforce LLC, which operates Bowel: write to [support@willingforce.com](mailto:support@willingforce.com) or [open an issue](https://github.com/21stware/bowel/issues).
+Bowel is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE), which allows noncommercial use only. [Bowel Pro](https://bowel.dev/pro/) includes a commercial license from Willingforce LLC for macOS, Windows and Android. Each person needs their own key, including on the five-device plan. See the [terms](https://bowel.dev/terms/).
 
 Linux distributions, package repositories and app stores may build Bowel from source and distribute it, whether or not they are a business, under the [packaging exception](PACKAGING-EXCEPTION.md). Its users still get Bowel for noncommercial use only.
 

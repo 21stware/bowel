@@ -6,5 +6,10 @@
 	     without this; bowel scans QR codes with it. -->
 	<key>com.apple.security.device.camera</key>
 	<true/>
+	<!-- And the name of the Wi-Fi network without this: macOS tells it to
+	     apps that may know the location. The app asks only when a rule
+	     needs the name. -->
+	<key>com.apple.security.personal-information.location</key>
+	<true/>
 </dict>
 </plist>
