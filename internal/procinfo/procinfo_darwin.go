@@ -24,6 +24,7 @@ const (
 	kindInpcb  = 0x010 // XSO_INPCB: struct xinpcb_n
 
 	// offsets in xinpcb_n
+	inpFport = 16 // inp_fport, network order: the other end's, 0 without one
 	inpLport = 18 // inp_lport, network order
 	inpVflag = 44 // inp_vflag: 0x1 IPv4, 0x2 IPv6
 	inpLaddr = 64 // inp_dependladdr: in6_addr, or the IPv4 address at +12
@@ -45,13 +46,24 @@ func list(network string) (map[netip.AddrPort]int32, error) {
 }
 
 func parse(b []byte) (map[netip.AddrPort]int32, error) {
+	out := map[netip.AddrPort]int32{}
+	err := walk(b, func(at netip.AddrPort, _ uint16, pid int32) { out[at] = pid })
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// walk calls each with every socket of the list b: its address, the port of
+// its other end, and its process.
+func walk(b []byte, each func(at netip.AddrPort, peer uint16, pid int32)) error {
 	le := binary.LittleEndian
 	if len(b) < 8 {
-		return nil, errors.New("procinfo: short list")
+		return errors.New("procinfo: short list")
 	}
-	out := map[netip.AddrPort]int32{}
 	i := rup8(int(le.Uint32(b)))
 	var addr netip.AddrPort // of the last protocol block, until its socket
+	var peer uint16
 	for i+8 <= len(b) {
 		n, kind := int(le.Uint32(b[i:])), le.Uint32(b[i+4:])
 		if n < 8 || i+n > len(b) {
@@ -65,6 +77,7 @@ func parse(b []byte) (map[netip.AddrPort]int32, error) {
 				break
 			}
 			port := binary.BigEndian.Uint16(r[inpLport:])
+			peer = binary.BigEndian.Uint16(r[inpFport:])
 			switch v := r[inpVflag]; {
 			case v&0x1 != 0:
 				a, _ := netip.AddrFromSlice(r[inpLaddr+12 : inpLaddr+16])
@@ -76,14 +89,14 @@ func parse(b []byte) (map[netip.AddrPort]int32, error) {
 		case kindSocket:
 			if addr.IsValid() && n >= soLastPid+4 {
 				if pid := int32(le.Uint32(r[soLastPid:])); pid > 0 {
-					out[addr] = pid
+					each(addr, peer, pid)
 				}
 			}
 			addr = netip.AddrPort{}
 		}
 		i += rup8(n)
 	}
-	return out, nil
+	return nil
 }
 
 func rup8(n int) int { return (n + 7) &^ 7 }

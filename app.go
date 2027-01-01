@@ -350,6 +350,7 @@ func newApp() (*App, error) {
 	a.revive = &reviver{state: func() core.State { return cm.Status().State }, quitting: a.isQuitting, apply: a.applyConfig, sleep: time.Sleep}
 	cm.OnStatus = func(s core.Status) { a.onCoreStatus(s) }
 	cm.OnListenError = func() { a.emit() }
+	cm.PortHolder = procinfo.Holder
 	cm.ProbeTurn = a.loc.Hold
 	cm.OnLoaded = func() { go a.coreLoaded() }
 	cm.OnLog = a.mon.Feed // the log of a core Spawn started: see onCoreStatus
@@ -2124,6 +2125,9 @@ func (a *App) updateSettingsAnd(fn func(*settings.Settings), reapply bool) error
 		a.nearbyYield(p) // 附近的 Bowel listens anywhere: the core's port comes first
 		l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p))
 		if err != nil {
+			if name, pid, ok := procinfo.Holder(netip.AddrPortFrom(netip.AddrFrom4([4]byte{127, 0, 0, 1}), uint16(p))); ok {
+				return fmt.Errorf(i18n.T("端口 %d 被 %s（PID %d）占用", "Port %d is taken by %s (PID %d)"), p, name, pid)
+			}
 			return fmt.Errorf(i18n.T("端口 %d 被其他程序占用", "Port %d is taken by another program"), p)
 		}
 		l.Close()

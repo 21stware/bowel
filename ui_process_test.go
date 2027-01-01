@@ -1,7 +1,11 @@
 package main
 
 import (
+	"fmt"
+	"image/png"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -388,5 +392,55 @@ func TestProcessInEnglish(t *testing.T) {
 	shot(t, tt, "process-settings-en")
 	if miss := lacks(tt, "Handling the requests of 2 sites"); miss != "" {
 		t.Errorf("the page lacks %q", miss)
+	}
+}
+
+// A stream shows as its events, each with when it came, or as text.
+func TestRequestStream(t *testing.T) {
+	for _, phone := range []bool{false, true} {
+		u := processUI(t)
+		text := "event: start\ndata: {\"n\":1}\n\n" + strings.Repeat("data: more\n\n", reqEvents)
+		e := process.Exchange{ID: 9, Start: time.Now(), Millis: 2400, FirstByte: 850, Done: true, Method: "POST", URL: "https://api.example.com/v1/stream", Status: 200, RespSize: int64(len(text)), Skipped: true, SkippedStream: true}
+		u.act.reqs.list.Set([]process.Exchange{e})
+		e.RespHeader = http.Header{"Content-Type": {"text/event-stream"}}
+		u.act.reqs.open.Set(9)
+		u.act.reqs.detail.Set(reqDetail{id: 9, d: process.Detail{Exchange: e, Resp: []byte(text), RespWhole: true, Marks: []process.Mark{{End: 28, Millis: 851}}}})
+		p := skinByID(themeSkin).pal(false)
+		tt := settled(func() { ui.Column().Children(func() { u.reqBody(p, e, phone) }) }, 420, 1200)
+		if s := lacks(tt, "等待 850 ms · 接收 1.6 s", "851 ms", "start", `{"n":1}`, "流式内容（SSE）", "共 201 个事件"); s != "" {
+			t.Errorf("phone=%v: no %q in %q", phone, s, tt.Texts())
+		}
+		if dir := os.Getenv("BOWEL_STREAM_SHOT"); dir != "" {
+			f, err := os.Create(filepath.Join(dir, fmt.Sprintf("stream-phone-%v.png", phone)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := png.Encode(f, tt.Image()); err != nil {
+				t.Fatal(err)
+			}
+			f.Close()
+		}
+		u.act.reqs.raw.Set(1)
+		tt.Advance(time.Second)
+		tt.Frame()
+		if s := lacks(tt, "event: start"); s != "" {
+			t.Errorf("phone=%v: as text, no %q", phone, s)
+		}
+	}
+}
+
+func TestReqTiming(t *testing.T) {
+	for _, tc := range []struct {
+		e    process.Exchange
+		want string
+	}{
+		{process.Exchange{}, ""},
+		{process.Exchange{Done: true, Millis: 20, Local: true}, ""},
+		{process.Exchange{FirstByte: 30}, "等待 30 ms"},
+		{process.Exchange{FirstByte: 30, Done: true, Millis: 50}, "等待 30 ms · 接收 20 ms"},
+	} {
+		if got := reqTiming(tc.e); got != tc.want {
+			t.Errorf("%+v: %q, want %q", tc.e, got, tc.want)
+		}
 	}
 }

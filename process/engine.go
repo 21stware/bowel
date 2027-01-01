@@ -200,7 +200,7 @@ func (s *store) detail(id int64) (Detail, error) {
 	if !ok {
 		return Detail{}, ErrGone
 	}
-	d := Detail{Exchange: x}
+	d := Detail{Exchange: x, Marks: x.marks}
 	d.Req, d.ReqWhole = x.Body(false)
 	d.Resp, d.RespWhole = x.Body(true)
 	return d, nil
@@ -216,6 +216,8 @@ type Detail struct {
 	Resp      []byte `json:"resp,omitempty"`
 	ReqWhole  bool   `json:"reqWhole"`
 	RespWhole bool   `json:"respWhole"`
+	// Marks say when Resp came, if it is a stream (Events).
+	Marks []Mark `json:"marks,omitempty"`
 }
 
 // flow is a connection as the core handed it over.

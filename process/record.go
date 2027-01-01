@@ -29,6 +29,9 @@ type Exchange struct {
 	Start  time.Time `json:"start"`
 	Millis int64     `json:"ms"` // until the last byte; 0 while it goes on
 	Done   bool      `json:"done"`
+	// FirstByte is when the first byte of the site's answer came, its
+	// header aside, in ms after Start; 0 while none has.
+	FirstByte int64 `json:"firstByteMs,omitempty"`
 
 	Method string `json:"method,omitempty"`
 	URL    string `json:"url"`            // as the app asked
@@ -49,13 +52,17 @@ type Exchange struct {
 	Failed string   `json:"failed,omitempty"`
 	Error  string   `json:"error,omitempty"`
 	// Skipped says a rule left a body as it was, because it was too big or
-	// packed in a way that isn't read here.
+	// packed in a way that isn't read here, or for SkippedStream's reason.
 	Skipped bool `json:"skipped,omitempty"`
+	// SkippedStream says that it was because the body is a stream: it has no
+	// end to wait for.
+	SkippedStream bool `json:"skippedStream,omitempty"`
 	// Raw says the connection was passed on unread: not HTTP, or TLS that
 	// isn't decrypted.
 	Raw bool `json:"raw,omitempty"`
 
 	req, resp []byte
+	marks     []Mark // of resp, when it is a stream
 }
 
 // Host is the site's name.
@@ -135,14 +142,14 @@ func (s *store) change(x *Exchange, fn func(x *Exchange)) {
 func (s *store) finish(x *Exchange) {
 	s.change(x, func(x *Exchange) {
 		if !x.Done {
-			x.Done, x.Millis = true, max(time.Since(x.Start).Milliseconds(), 1)
+			x.Done, x.Millis = true, x.sinceStart()
 		}
 	})
 }
 
 func (s *store) dropBodies(x *Exchange) {
 	s.bytes -= int64(len(x.req) + len(x.resp))
-	x.req, x.resp, x.ReqKept, x.RespKept = nil, nil, 0, 0
+	x.req, x.resp, x.ReqKept, x.RespKept, x.marks = nil, nil, 0, 0, nil
 }
 
 // keep adds p to one of x's bodies, as far as the limits go. The oldest
@@ -150,6 +157,19 @@ func (s *store) dropBodies(x *Exchange) {
 func (s *store) keep(x *Exchange, resp bool, p []byte) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.add(x, resp, p)
+}
+
+// came is keep for what came of the site's answer just now.
+func (s *store) came(x *Exchange, p []byte) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.add(x, true, p)
+	s.mark(x, x.sinceStart())
+}
+
+// add is keep, s.mu held.
+func (s *store) add(x *Exchange, resp bool, p []byte) {
 	s.gen++
 	body, kept, size := &x.req, &x.ReqKept, &x.ReqSize
 	if resp {
@@ -198,7 +218,7 @@ func (s *store) page(gen int64, n int) Page {
 			break
 		}
 		c := *x
-		c.ReqHeader, c.RespHeader, c.req, c.resp = nil, nil, nil, nil
+		c.ReqHeader, c.RespHeader, c.req, c.resp, c.marks = nil, nil, nil, nil, nil
 		c.Rules = slices.Clone(x.Rules)
 		p.List = append(p.List, c)
 	}
@@ -213,7 +233,7 @@ func (s *store) one(id int64) (Exchange, bool) {
 			c := *x
 			c.ReqHeader, c.RespHeader = x.ReqHeader.Clone(), x.RespHeader.Clone()
 			c.Rules = slices.Clone(x.Rules)
-			c.req, c.resp = slices.Clone(x.req), slices.Clone(x.resp)
+			c.req, c.resp, c.marks = slices.Clone(x.req), slices.Clone(x.resp), slices.Clone(x.marks)
 			return c, true
 		}
 	}
