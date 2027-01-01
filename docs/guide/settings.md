@@ -304,7 +304,7 @@ With Let MCP open Bowel off, a client still connects and lists the tools while B
 
 To do this for one client alone, add `--no-autostart` after `mcp` in its command: `bowel mcp --no-autostart`. It wins over the setting.
 
-Below them are the MCP server's state, its socket's path, and recent agent changes: when, the outcome (Applied, Denied, Failed), and which client changed what.
+Below them are the MCP server's state, its socket's path, and recent agent changes: when, the outcome (Applied, Denied, Failed, Undone), and which client changed what. Undo beside the latest change puts those settings back as they were; the one before it can be undone next. If you changed the same settings again since, Undo says so and changes nothing. Changes to takeover, TUN, the gateway, ports, nodes and Providers have no Undo, and the list is empty again after Bowel restarts.
 
 ## Backup & restore
 

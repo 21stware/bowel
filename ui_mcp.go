@@ -112,6 +112,7 @@ func (u *UI) mcpChanges(p *pal) {
 		ui.Text(i18n.T("还没有", "None yet")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.Padding(8, 0))
 		return
 	}
+	undo := lastUndo(list)
 	for i, ch := range list {
 		ui.Row().Key("chg"+strconv.Itoa(i)).Style(style.Gap(10), style.Padding(7, 0), style.Align(style.Center), style.BorderColor(p.hair2), ruleB(p)).Children(func() {
 			ui.Text(ch.At.Format("15:04:05")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.Font("SF Mono, Menlo"), style.NoShrink(true))
@@ -121,6 +122,8 @@ func (u *UI) mcpChanges(p *pal) {
 				word, col = i18n.T("被拒绝", "Denied"), p.warn
 			case "failed":
 				word, col = i18n.T("失败", "Failed"), p.signal
+			case "undone":
+				word, col = i18n.T("已撤销", "Undone"), p.mute
 			}
 			if ch.Outcome == "failed" && p.console {
 				failTag(p, word, 10.5)
@@ -131,7 +134,10 @@ func (u *UI) mcpChanges(p *pal) {
 			if ch.Error != "" {
 				line += " · " + firstLine(ch.Error)
 			}
-			ui.Text(line).Style(style.FontSize(textMeta), style.TextColor(p.ink), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Tooltip(line)
+			ui.Text(line).Style(style.FontSize(textMeta), style.TextColor(p.ink), style.NoWrap(true), style.Ellipsis("…"), style.Grow(1), style.Basis(0), style.MinWidth(0)).Tooltip(line)
+			if undo != nil && ch.undo == undo {
+				link(p, i18n.T("撤销", "Undo"), func() { u.do(func() error { return u.app.undoAgentChange(undo) }) }).Key("undo").Style(style.NoShrink(true))
+			}
 		})
 	}
 }
