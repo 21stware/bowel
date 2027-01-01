@@ -33,6 +33,10 @@ const actTabReqs = "requests"
 const (
 	reqMax   = 1000
 	reqShown = 24 << 10
+	// reqEvents is how many of a stream's events show, and reqEventShown how
+	// much of one.
+	reqEvents     = 200
+	reqEventShown = 2 << 10
 )
 
 // requestsUI is the tab's state.
@@ -44,6 +48,8 @@ type requestsUI struct {
 	sheet *ui.Signal[bool]  // a phone's, for it
 	// part is what of it shows: 0 what was asked, 1 what came back.
 	part *ui.Signal[int]
+	// raw shows a stream as its text: 0 its events, 1 the text.
+	raw *ui.Signal[int]
 	// detail is the open request, whole; why it couldn't be had, else.
 	detail *ui.Signal[reqDetail]
 	rule   ruleForm
@@ -63,7 +69,7 @@ type reqDetail struct {
 
 func newRequestsUI() requestsUI {
 	return requestsUI{
-		q: ui.NewSignal(""), conds: newConds(), open: ui.NewSignal[int64](0), sheet: ui.NewSignal(false), part: ui.NewSignal(1),
+		q: ui.NewSignal(""), conds: newConds(), open: ui.NewSignal[int64](0), sheet: ui.NewSignal(false), part: ui.NewSignal(1), raw: ui.NewSignal(0),
 		list:   ui.NewSignalFunc([]process.Exchange(nil), nil),
 		detail: ui.NewSignalFunc(reqDetail{}, nil),
 		rule:   newRuleForm(),
@@ -376,13 +382,30 @@ func reqPath(e process.Exchange) string {
 
 // reqTook is how long e took.
 func reqTook(e process.Exchange) string {
-	switch {
-	case !e.Done:
+	if !e.Done {
 		return "…"
-	case e.Millis < 1000:
-		return strconv.FormatInt(e.Millis, 10) + " ms"
 	}
-	return fmt.Sprintf("%.1f s", float64(e.Millis)/1000)
+	return reqMillis(e.Millis)
+}
+
+func reqMillis(ms int64) string {
+	if ms < 1000 {
+		return strconv.FormatInt(ms, 10) + " ms"
+	}
+	return fmt.Sprintf("%.1f s", float64(ms)/1000)
+}
+
+// reqTiming is how long the first byte of the answer took, and the rest
+// after it: "" when none came, or a rule answered.
+func reqTiming(e process.Exchange) string {
+	if e.FirstByte == 0 {
+		return ""
+	}
+	s := fmt.Sprintf(i18n.T("等待 %s", "Waiting %s"), reqMillis(e.FirstByte))
+	if e.Done {
+		s += " · " + fmt.Sprintf(i18n.T("接收 %s", "Receiving %s"), reqMillis(max(e.Millis-e.FirstByte, 0)))
+	}
+	return s
 }
 
 // reqTouched is what the rules did to e, in a few words: "" for nothing.
@@ -584,7 +607,10 @@ func (u *UI) reqBody(p *pal, e process.Exchange, phone bool) {
 	if e.Raw && e.Failed == "" {
 		note("req-raw", i18n.T("这个连接原样通过，没有解密，所以看不到里面的请求。", "This connection went through as it was, undecrypted, so the requests inside can't be seen."), false)
 	}
-	if e.Skipped {
+	switch {
+	case e.SkippedStream:
+		note("req-skipped", i18n.T("流式内容（SSE）没有固定的结尾，改内容的规则不处理它。", "This is a stream (SSE), which has no fixed end, so rules that change a body leave it as it is."), false)
+	case e.Skipped:
 		note("req-skipped", i18n.T("内容太大，或者压缩方式读不了，改内容的规则没有动它。", "The body is too big, or packed in a way that can't be read here, so the rules left it as it was."), false)
 	}
 	rows := [][2]string{{i18n.T("网址", "Address"), e.URL}}
@@ -601,6 +627,9 @@ func (u *UI) reqBody(p *pal, e process.Exchange, phone bool) {
 		}
 		line = append(line, reqTook(e), "↑ "+fmtBytes(e.ReqSize), "↓ "+fmtBytes(e.RespSize))
 		rows = append(rows, [2]string{i18n.T("传输", "Transfer"), strings.Join(line, " · ")})
+		if s := reqTiming(e); s != "" {
+			rows = append(rows, [2]string{i18n.T("用时", "Time"), s})
+		}
 	}
 	ui.Column().Key("facts").Style(style.Gap(6)).Children(func() {
 		for _, r := range rows {
@@ -625,7 +654,11 @@ func (u *UI) reqBody(p *pal, e process.Exchange, phone bool) {
 			if part == 1 {
 				h, b, whole, total = v.d.RespHeader, v.d.Resp, v.d.RespWhole, v.d.RespSize
 			}
-			u.reqPart(p, h, b, whole, total, size, copied)
+			var events []process.Event
+			if part == 1 && process.IsStream(h) {
+				events = process.Events(b, v.d.Marks)
+			}
+			u.reqPart(p, h, b, whole, total, events, size, copied)
 		})
 	}
 	detailActions(func() {
@@ -657,8 +690,8 @@ func (u *UI) reqBody(p *pal, e process.Exchange, phone bool) {
 	})
 }
 
-// reqPart is one side's headers and body.
-func (u *UI) reqPart(p *pal, h http.Header, b []byte, whole bool, total int64, size float32, copied func(string)) {
+// reqPart is one side's headers and body, and the events of a stream.
+func (u *UI) reqPart(p *pal, h http.Header, b []byte, whole bool, total int64, events []process.Event, size float32, copied func(string)) {
 	head := func(s string) {
 		ui.Text(s).Style(style.FontSize(textLabel), style.FontWeight(600), style.LetterSpacing(trackLabel), style.TextColor(p.mute))
 	}
@@ -683,7 +716,13 @@ func (u *UI) reqPart(p *pal, h http.Header, b []byte, whole bool, total int64, s
 				link(p, i18n.T("复制", "Copy"), func() { copied(s) }).Key("req-copy-body")
 			}
 		})
+		if len(events) > 0 {
+			actSeg(p, u.act.reqs.raw, []string{i18n.T("事件", "Events"), i18n.T("原文", "As text")}).Key("req-raw-text").Style(style.AlignSelf(style.Start))
+		}
+		asEvents := len(events) > 0 && u.act.reqs.raw.Get() == 0
 		switch {
+		case asEvents:
+			u.reqEventList(p, events, size)
 		case !ok:
 			ui.Text(fmt.Sprintf(i18n.T("不是文字，共 %s", "Not text, %s"), fmtBytes(total))).Style(style.FontSize(size), style.TextColor(p.mute))
 			return
@@ -699,10 +738,47 @@ func (u *UI) reqPart(p *pal, h http.Header, b []byte, whole bool, total int64, s
 		switch {
 		case !whole:
 			ui.Text(fmt.Sprintf(i18n.T("只留了开头的 %s，一共 %s", "Only the first %s of %s is kept"), fmtBytes(int64(len(b))), fmtBytes(total))).Style(style.FontSize(textLabel), style.TextColor(p.mute))
-		case len(s) > reqShown:
+		case !asEvents && len(s) > reqShown:
 			ui.Text(fmt.Sprintf(i18n.T("这里只显示开头的 %s，复制会带上全部", "Only the first %s shows here; copying takes it all"), fmtBytes(reqShown))).Style(style.FontSize(textLabel), style.TextColor(p.mute))
 		}
 	})
+}
+
+// reqEventList is a stream's events, the first first, each with when it came.
+func (u *UI) reqEventList(p *pal, events []process.Event, size float32) {
+	ui.ScrollView().Key("req-events").Style(style.MaxHeight(300), style.Radius(p.r(radiusBox)), style.Background(p.paper2)).Children(func() {
+		ui.Column().Style(style.Padding(space2, space3), style.Gap(space2)).Children(func() {
+			for i, e := range events[:min(len(events), reqEvents)] {
+				ui.Row().Key(i).Style(style.Gap(space3), style.Align(style.Start)).Children(func() {
+					at := ""
+					if e.Millis > 0 {
+						at = reqMillis(e.Millis)
+					}
+					ui.Text(at).Style(style.Font(actMono), style.FontSize(size-2), style.LineHeight(leadCode), style.TextColor(p.mute), style.Width(64), style.NoShrink(true))
+					ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+						if e.Name != "message" {
+							ui.Text(e.Name).Style(style.FontSize(size-2), style.FontWeight(600), style.TextColor(p.ink2)).Selectable()
+						}
+						ui.Text(startOf(e.Data, reqEventShown)).Style(style.Font(actMono), style.FontSize(size-2), style.LineHeight(leadCode), style.TextColor(p.ink2)).Selectable()
+					})
+				})
+			}
+		})
+	})
+	if len(events) > reqEvents {
+		ui.Text(fmt.Sprintf(i18n.T("共 %d 个事件，这里显示前 %d 个，复制会带上全部", "%d events; the first %d show here, and copying takes them all"), len(events), reqEvents)).Style(style.FontSize(textLabel), style.TextColor(p.mute))
+	}
+}
+
+// startOf is s, or its first n bytes or so with a … after them.
+func startOf(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n] + "…"
 }
 
 // ---- On a phone ----

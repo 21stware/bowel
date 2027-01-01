@@ -86,7 +86,7 @@ func (a *App) processTools() []mcp.Tool {
 		},
 		{
 			Name: "list_requests", Title: "Requests seen", ReadOnly: true,
-			Description: "The requests of the handled sites, the newest first: id, start, method, url, status, sizes, ms, the rules that ran, local when a rule answered, raw when the connection passed unread, and failed (cert, upstream, siteCert, client) with error. An address ends at its ?, which get_request has whole. Kept in memory alone, since Bowel started.",
+			Description: "The requests of the handled sites, the newest first: id, start, method, url, status, sizes, ms, firstByteMs (when the answer's first byte came; left out if none did), the rules that ran, local when a rule answered, raw when the connection passed unread, and failed (cert, upstream, siteCert, client) with error. An address ends at its ?, which get_request has whole. Kept in memory alone, since Bowel started.",
 			Input:       obj(map[string]any{"filter": str("Only those whose method, address or status contain these words."), "limit": map[string]any{"type": "integer", "description": "At most this many (default 50)."}}),
 			Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 				var p struct {
