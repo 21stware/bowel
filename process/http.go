@@ -182,6 +182,7 @@ func (e *Engine) handle(w http.ResponseWriter, r *http.Request) {
 				c.header(resp.Header)
 			}
 			if resp.StatusCode != http.StatusSwitchingProtocols {
+				resp.Body = &firstByte{ReadCloser: resp.Body, s: e.store, x: x}
 				if len(respBody) > 0 && r.Method != http.MethodHead && hasBody(resp) {
 					e.edit(x, &resp.Body, resp.Header, &resp.ContentLength, respBody)
 				}
@@ -259,8 +260,11 @@ func (e *Engine) edit(x *Exchange, body *io.ReadCloser, h http.Header, length *i
 	skip := func() { e.store.change(x, func(x *Exchange) { x.Skipped = true }) }
 	limit := e.cfg.Limits.Rewrite
 	enc := strings.ToLower(h.Get("Content-Encoding"))
-	if *length > limit || enc != "" && enc != "gzip" && enc != "identity" ||
-		strings.HasPrefix(strings.ToLower(h.Get("Content-Type")), "text/event-stream") {
+	if IsStream(h) {
+		e.store.change(x, func(x *Exchange) { x.Skipped, x.SkippedStream = true, true })
+		return
+	}
+	if *length > limit || enc != "" && enc != "gzip" && enc != "identity" {
 		skip()
 		return
 	}
@@ -319,7 +323,11 @@ type capture struct {
 func (c *capture) Read(p []byte) (int, error) {
 	n, err := c.ReadCloser.Read(p)
 	if n > 0 {
-		c.e.store.keep(c.x, c.resp, p[:n])
+		if c.resp {
+			c.e.store.came(c.x, p[:n])
+		} else {
+			c.e.store.keep(c.x, false, p[:n])
+		}
 	}
 	if err != nil && err != io.EOF && c.resp {
 		kind := FailUpstream
