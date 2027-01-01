@@ -63,7 +63,7 @@ bowel requests on                                 # 打开；off 关闭
 bowel settings set processing '{"sites":["example.com"],"rules":[]}'   # 网站和规则
 ```
 
-接到 Bowel 上的 agent 也能用（`get_processing`、`set_processing`、`list_requests`、`get_request`）。改设置和读取一个请求的完整内容，都会先问你；列表里不带网址 `?` 后面的部分。
+接到 Bowel 上的 agent 也能用（`get_processing`、`set_processing`、`list_requests`、`get_request`）。改设置和读取一个请求的完整内容，都会先问你；列表里不带网址 `?` 后面的部分。读到的请求里，密码、Cookie、令牌和密钥显示成 `••••`；agent 需要原来的值时，会单独问你，每次都问。Bowel 按字段名和密钥的样子来判断，名字特别的可能认不出来。
 
 ## 做不到的
 

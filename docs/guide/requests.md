@@ -63,7 +63,7 @@ bowel requests on                                 # turn it on; off turns it off
 bowel settings set processing '{"sites":["example.com"],"rules":[]}'   # the sites and the rules
 ```
 
-Agents connected to Bowel can use it too (`get_processing`, `set_processing`, `list_requests`, `get_request`). You are asked before one changes anything or reads a request whole, and its list leaves out what follows an address's `?`.
+Agents connected to Bowel can use it too (`get_processing`, `set_processing`, `list_requests`, `get_request`). You are asked before one changes anything or reads a request whole, and its list leaves out what follows an address's `?`. In a request it reads, passwords, cookies, tokens and keys show as `••••`. An agent that needs the real values asks you for them separately, every time. Bowel goes by the names of fields and the look of keys, so a secret under an unusual name may still show.
 
 ## What it can't do
 
