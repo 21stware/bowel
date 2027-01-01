@@ -30,6 +30,7 @@ package-lock.json pins them. To build the whole site into build/site/:
 To serve the result: python3 -m http.server -d build/site.
 """
 import json
+import os
 import re
 import shutil
 import sys
@@ -112,6 +113,18 @@ def url(lang, page):
     return "/" + LANGS[lang]["dir"] + page
 
 
+def checkout(html, lang):
+    links = [os.getenv("PRO_CHECKOUT_" + n, "") for n in ("1", "5")]
+    if not any(links):
+        return re.sub(r"<!--plan:[15]-->.*?<!--/plan-->", "", html)
+    if links[0] == links[1] or not all(re.fullmatch(r"https://buy\.stripe\.com/[a-zA-Z0-9]+", link) for link in links):
+        sys.exit("Set two distinct live Stripe payment links for Pro")
+    ref = "zh-tw" if lang == "zh-Hant" else lang
+    for n, link in zip(("1", "5"), links):
+        html = html.replace("CHECKOUT" + n, link + "?client_reference_id=" + ref)
+    return re.sub(r"<!--soon-->.*?<!--/soon-->", "", html)
+
+
 def render(html, page, lang, tr):
     info = LANGS[lang]
     html = parts(html)
@@ -127,6 +140,9 @@ def render(html, page, lang, tr):
 
     html = T_TEXT.sub(lambda m: tr(m.group(1), lang), html)
     html = T_ATTR.sub(lambda m: ' %s="%s"' % (m.group(1), tr(m.group(2), lang)), html)
+
+    if page == "pro/":
+        html = checkout(html, lang)
 
     # Links between the pages stay in this language; the page says where it is.
     html = PAGE_LINK.sub(lambda m: 'href="/%s%s"' % (info["dir"], m.group(1)), html)

@@ -2173,5 +2173,10 @@
     "zh-Hant": "授權你在 macOS、Windows 和 Android 上使用 Bowel 的 Wi-Fi 自動切換功能，包含商業用途及該功能的更新。",
     "ja": "macOS、Windows、Android 版 Bowel の Wi-Fi 自動切り替え機能とその更新、商用利用を含むライセンスです。",
     "ko": "macOS, Windows, Android에서 Bowel의 Wi-Fi 자동 전환 기능과 해당 업데이트를 사용할 수 있으며 상업적 이용도 허용됩니다."
+  },
+  "Buy now": {
+    "zh-Hant": "立即購買",
+    "ja": "購入する",
+    "ko": "구매하기"
   }
 }
