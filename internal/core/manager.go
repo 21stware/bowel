@@ -16,6 +16,7 @@ import (
 	mrand "math/rand/v2"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"os/exec"
@@ -153,6 +154,10 @@ type Manager struct {
 	// Loading) has loaded its config: what Groups refused meanwhile can be
 	// read now.
 	OnLoaded func()
+
+	// PortHolder, if set, is who holds a TCP address, for the message about
+	// a port the core could not open (procinfo.Holder).
+	PortHolder func(at netip.AddrPort) (name string, pid int, ok bool)
 
 	// reloading is held for writing while a running core reloads: Groups
 	// reads under it.
@@ -1501,11 +1506,58 @@ func (m *Manager) TunUp(ctx context.Context) (up, known bool) {
 // goes on without the port, its controller answering as usual, so this line
 // is all there is to tell that nothing is listening. The DNS listener and
 // the like are not the proxy, and have their own line.
-var proxyListenFailed = regexp.MustCompile(`(?:Start (?:Mixed\(http\+socks\)|HTTP|SOCKS) server error|Listener bowel-port-\d+ listen err): listen \S+ \S*:(\d+): bind:`)
+var proxyListenFailed = regexp.MustCompile(`(?:Start (?:Mixed\(http\+socks\)|HTTP|SOCKS) server error|Listener bowel-port-\d+ listen err): listen \S+ (\S*):(\d+): bind:`)
 
 func (m *Manager) noteListenError(line string) {
-	if g := proxyListenFailed.FindStringSubmatch(line); g != nil {
-		m.setListenErr(fmt.Sprintf(i18n.T("端口 %s 被其他程序占用或被系统保留，代理没有在监听。关掉那个程序后重启 Bowel，或换一个端口", "Port %s is taken by another program or reserved by the system, so the proxy isn't listening. Close that program and restart Bowel, or choose another port"), g[1]))
+	g := proxyListenFailed.FindStringSubmatch(line)
+	if g == nil {
+		return
+	}
+	host, port := g[1], g[2]
+	plain := fmt.Sprintf(i18n.T("端口 %s 被其他程序占用或被系统保留，代理没有在监听。关掉那个程序后重启 Bowel，或换一个端口", "Port %s is taken by another program or reserved by the system, so the proxy isn't listening. Close that program and restart Bowel, or choose another port"), port)
+	m.setListenErr(plain)
+	at, ok := listenAddr(host, port)
+	if m.PortHolder == nil || !ok {
+		return
+	}
+	// Looking may take a moment, and the core's log waits for this.
+	go func() {
+		name, pid, ok := m.PortHolder(at)
+		if !ok {
+			return
+		}
+		m.swapListenErr(plain, fmt.Sprintf(i18n.T("端口 %s 被 %s（PID %d）占用，代理没有在监听。关掉那个程序后重启 Bowel，或换一个端口", "Port %s is taken by %s (PID %d), so the proxy isn't listening. Close that program and restart Bowel, or choose another port"), port, name, pid))
+	}()
+}
+
+// listenAddr is the address of a core's log line; without a host it is all
+// of them.
+func listenAddr(host, port string) (netip.AddrPort, bool) {
+	p, err := strconv.ParseUint(port, 10, 16)
+	if err != nil {
+		return netip.AddrPort{}, false
+	}
+	a := netip.IPv4Unspecified()
+	if host != "" {
+		if a, err = netip.ParseAddr(strings.Trim(host, "[]")); err != nil {
+			return netip.AddrPort{}, false
+		}
+	}
+	return netip.AddrPortFrom(a, uint16(p)), true
+}
+
+// swapListenErr is setListenErr while the error is still was: a reload, or
+// a stop, may have taken it back since.
+func (m *Manager) swapListenErr(was, msg string) {
+	m.mu.Lock()
+	same := m.listenErr == was
+	if same {
+		m.listenErr = msg
+	}
+	fn := m.OnListenError
+	m.mu.Unlock()
+	if same && fn != nil {
+		fn()
 	}
 }
 

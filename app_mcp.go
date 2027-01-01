@@ -203,7 +203,7 @@ func (w words) String() string { return i18n.T(w.zh, w.en) }
 // askAgent asks the user whether client may make the change what (detail
 // says more). remember lets the rest of the connection through. Tests
 // replace it.
-var askAgent = func(ctx context.Context, client, what, detail string) (ok, remember bool, err error) {
+var askAgent = func(ctx context.Context, client, what, detail string) (ok, again bool, err error) {
 	askMu.Lock() // one dialog at a time
 	defer askMu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -214,6 +214,10 @@ var askAgent = func(ctx context.Context, client, what, detail string) (ok, remem
 		err error
 	}
 	ch := make(chan answer, 1)
+	remember := i18n.T("这次连接里不再询问", "Don't ask again for this connection")
+	if ctx.Value(askEachTime{}) != nil {
+		remember = ""
+	}
 	go func() {
 		mygo.App.Focus() // from the menu bar, the dialog must come to the front
 		r, err := mygo.Dialog.Message(mygo.MessageOptions{
@@ -222,7 +226,7 @@ var askAgent = func(ctx context.Context, client, what, detail string) (ok, remem
 			Detail:        detail,
 			Buttons:       []string{i18n.T("允许", "Allow"), i18n.T("拒绝", "Deny")},
 			DefaultButton: 0, CancelButton: 1,
-			CheckboxLabel: i18n.T("这次连接里不再询问", "Don't ask again for this connection"),
+			CheckboxLabel: remember,
 		})
 		ch <- answer{r, err}
 	}()
@@ -241,6 +245,10 @@ var askMu sync.Mutex
 
 var errDenied = errors.New("denied")
 
+// askEachTime is set in the context of what is asked about every time: the
+// dialog doesn't offer to remember.
+type askEachTime struct{}
+
 // approve lets a change through as the policy says, asking when it is ask.
 func (a *App) approve(ctx context.Context, s *mcp.Session, what words, detail string) error {
 	if isLocal(s) { // the user's own command (app_cli.go): nothing to ask
@@ -254,7 +262,8 @@ func (a *App) approve(ctx context.Context, s *mcp.Session, what words, detail st
 		return unattendedNote(s, errors.New(i18n.T("Bowel 设置为不允许 agent 做变更（设置 > MCP）。请让用户自己修改，或请用户改这项设置。",
 			"Bowel is set not to let agents make changes (Settings > MCP). Ask the user to make the change, or to change that setting.")))
 	}
-	if s.Get("allowed") == true {
+	each := ctx.Value(askEachTime{}) != nil
+	if s.Get("allowed") == true && !each {
 		return nil
 	}
 	ok, remember, err := askAgent(ctx, s.Name(), what.String(), detail)
@@ -268,7 +277,7 @@ func (a *App) approve(ctx context.Context, s *mcp.Session, what words, detail st
 		}
 		return unattendedNote(s, err) // the daemon's, which can't ask
 	}
-	if remember {
+	if remember && !each {
 		s.Set("allowed", true)
 	}
 	return nil
