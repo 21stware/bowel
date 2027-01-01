@@ -35,6 +35,8 @@ Select a row for its details: the headers and bodies of both sides, the rules th
 
 Requests are kept in memory alone and never written to disk. They are gone when Bowel quits. Of a large body only the beginning is kept.
 
+The detail also says how long the first byte of the answer took, and how long the rest took after it. A streamed answer (SSE) is listed as its events, each with when it came; "As text" shows it as it was sent. Times are left out for a compressed stream. Rules that replace a response body leave streams as they are.
+
 ## Rewrite rules
 
 A rule says which addresses it is for and what it does:
