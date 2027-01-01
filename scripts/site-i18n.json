@@ -2079,15 +2079,15 @@
     "ja": "新しいデバイスへいつでも移せます",
     "ko": "언제든 새 기기로 옮길 수 있습니다"
   },
-  "Pay by card or crypto": {
-    "zh-Hant": "刷卡或用加密貨幣付款",
-    "ja": "カードか暗号資産で支払う",
-    "ko": "카드나 암호화폐로 결제"
+  "Pay by card": {
+    "zh-Hant": "刷卡付款",
+    "ja": "カードで支払う",
+    "ko": "카드로 결제"
   },
-  "Stripe takes the payment. For crypto, that is USDC. We never see your card number. Any tax is shown before you pay.": {
-    "zh-Hant": "付款由 Stripe 處理，加密貨幣只收 USDC。我們看不到你的卡號。如有稅金，付款前會列出。",
-    "ja": "支払いは Stripe が処理します。暗号資産は USDC のみです。カード番号が私たちに伝わることはありません。税金がかかる場合は、支払いの前に表示されます。",
-    "ko": "결제는 Stripe가 처리합니다. 암호화폐는 USDC만 받습니다. 저희는 카드 번호를 볼 수 없습니다. 세금이 있으면 결제 전에 표시됩니다."
+  "Stripe takes the payment. We never see your card number. Any tax is shown before you pay.": {
+    "zh-Hant": "付款由 Stripe 處理。我們看不到你的卡號。如有稅金，付款前會列出。",
+    "ja": "支払いは Stripe が処理します。カード番号が私たちに伝わることはありません。税金がかかる場合は、支払いの前に表示されます。",
+    "ko": "결제는 Stripe가 처리합니다. 저희는 카드 번호를 볼 수 없습니다. 세금이 있으면 결제 전에 표시됩니다."
   },
   "Paste the key in Bowel's settings, and Bowel Pro is on.": {
     "zh-Hant": "在 Bowel 的設定裡貼上啟用碼，Bowel Pro 就開通了。",
