@@ -1,0 +1,23 @@
+name: Include Bowel Pro
+description: Load the pinned overlay for packaged builds, without saving private Go build outputs in Actions caches.
+inputs:
+  deploy-key:
+    description: Read-only deploy key for the overlay repository
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+      with:
+        repository: 21stware/bowel-pro
+        ref: b4d174f0ce483d590edc2db491a51758831ef7aa
+        ssh-key: ${{ inputs.deploy-key }}
+        persist-credentials: false
+        path: .release-overlay
+    - shell: bash
+      run: |
+        set -euo pipefail
+        mv .release-overlay "$RUNNER_TEMP/bowel-pro"
+        flags="$("$RUNNER_TEMP/bowel-pro/scripts/overlay.sh" "$GITHUB_WORKSPACE")"
+        test -n "$flags"
+        echo "GOFLAGS=$flags" >> "$GITHUB_ENV"
