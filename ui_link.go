@@ -37,6 +37,11 @@ func (a *App) onOpenURL(raw string) {
 	if a.leaving || a.isQuitting() {
 		return
 	}
+	for _, take := range extraLinks {
+		if take(a, raw) {
+			return
+		}
+	}
 	if id, ok := skinLinkID(raw); ok {
 		log.Println("link: open skin", id)
 		if u := a.interfaceUp(); u != nil {

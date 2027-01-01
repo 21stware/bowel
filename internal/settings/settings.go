@@ -383,7 +383,14 @@ type Store struct {
 	mu   sync.Mutex
 	s    Settings
 	gen  uint64 // counts changes
+	// changed, if set, is called after each change (OnChange).
+	changed func()
 }
+
+// OnChange has fn called after every change, on the goroutine that made it
+// and with the settings free to be read. Set it before anything can change
+// them; there is one.
+func (st *Store) OnChange(fn func()) { st.changed = fn }
 
 func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -625,6 +632,14 @@ func (s *Settings) SetGroupTestURL(id, group, url string) {
 
 // Update changes the settings with fn and saves them.
 func (st *Store) Update(fn func(*Settings)) (Settings, error) {
+	s, err := st.update(fn)
+	if st.changed != nil {
+		st.changed()
+	}
+	return s, err
+}
+
+func (st *Store) update(fn func(*Settings)) (Settings, error) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	fn(&st.s)
