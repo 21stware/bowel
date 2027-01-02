@@ -2364,11 +2364,6 @@
     "ja": "早割：1 月 31 日まで 30% オフ、先着 100 件。お支払い時にコード <b>EARLYBIRD</b> が自動で入ります。",
     "ko": "얼리버드: 1월 31일까지 30% 할인, 선착순 100건. 결제할 때 코드 <b>EARLYBIRD</b>가 자동으로 입력됩니다."
   },
-  "Keep your Bowel setup the same on every device, encrypted so only you can read it, and look after them all from the web. Includes Bowel Pro.": {
-    "zh-Hant": "讓每台裝置的 Bowel 設定保持一致，加密後只有你看得到，還能在網頁上管理所有裝置。包含 Bowel Pro。",
-    "ja": "すべてのデバイスで Bowel の設定を同じに保ち、暗号化して自分だけが読めるようにし、ウェブからまとめて管理できます。Bowel Pro を含みます。",
-    "ko": "모든 기기에서 Bowel 설정을 똑같이 유지하고, 본인만 읽을 수 있게 암호화하며, 웹에서 한꺼번에 관리하세요. Bowel Pro가 포함됩니다."
-  },
   "An example: a MacBook, a Windows PC and an Android phone, all with the same setup": {
     "zh-Hant": "範例：一台 MacBook、一台 Windows 電腦和一支 Android 手機，設定都相同",
     "ja": "例：MacBook、Windows パソコン、Android スマートフォンの設定がすべて同じ",
@@ -2449,11 +2444,6 @@
     "ja": "Wi-Fi ごとの切り替え、出口の固定、仕事での利用が、購読中はずっと使えます。自分のデバイスなら台数の制限はありません。",
     "ko": "Wi-Fi별 전환, 출구 고정, 업무용 사용을 구독하는 동안 쓸 수 있습니다. 본인 기기라면 대수 제한이 없습니다."
   },
-  "Pay monthly or yearly.": {
-    "zh-Hant": "按月或按年付費。",
-    "ja": "月払いでも、年払いでも。",
-    "ko": "월간 또는 연간으로 결제하세요."
-  },
   "Cancel at any time. Your first payment back within 14 days, for any reason.": {
     "zh-Hant": "隨時可以取消。首次付款 14 天內可退款，不問理由。",
     "ja": "いつでも解約できます。初回の支払いは、14 日以内なら理由を問わず返金します。",
@@ -2488,16 +2478,6 @@
     "zh-Hant": "如何開始",
     "ja": "始め方",
     "ko": "시작하기"
-  },
-  "Sign in with your email": {
-    "zh-Hant": "用電子郵件登入",
-    "ja": "メールアドレスでログイン",
-    "ko": "이메일로 로그인"
-  },
-  "We send a code to your address. There is no account password to remember.": {
-    "zh-Hant": "我們會把驗證碼寄到你的信箱，不需要記帳號密碼。",
-    "ja": "アドレスにコードを送ります。アカウントのパスワードを覚える必要はありません。",
-    "ko": "입력한 주소로 코드를 보냅니다. 계정 비밀번호를 외울 필요가 없습니다."
   },
   "Sign in on each device": {
     "zh-Hant": "在每台裝置上登入",
@@ -2563,5 +2543,185 @@
     "zh-Hant": "Bowel Cloud 可以同步它們，也包含 Bowel Pro",
     "ja": "Bowel Cloud なら同期でき、Bowel Pro も含まれます",
     "ko": "Bowel Cloud가 동기화해 주며, Bowel Pro도 포함됩니다"
+  },
+  "Your team, on your own servers.": {
+    "zh-Hant": "你的團隊，用自己的伺服器。",
+    "ja": "チームの通信を、自社のサーバーで。",
+    "ko": "우리 팀은 우리 서버로."
+  },
+  "Turn your Linux servers into nodes with one command, decide who uses them and which sites are blocked. Traffic goes straight to your servers, never through us.": {
+    "zh-Hant": "一行指令，把你們的 Linux 伺服器變成節點，再決定誰能用、封鎖哪些網站。流量直接到你們的伺服器，不經過我們。",
+    "ja": "コマンド 1 行で自社の Linux サーバーをノードにし、使う人とブロックするサイトを決められます。通信はサーバーへ直接届き、当社を経由しません。",
+    "ko": "명령 한 줄로 Linux 서버를 노드로 만들고, 누가 쓸지와 어떤 사이트를 차단할지 정하세요. 트래픽은 여러분의 서버로 바로 가며 저희를 거치지 않습니다."
+  },
+  "Nodes on your own servers": {
+    "zh-Hant": "自己伺服器上的節點",
+    "ja": "自社サーバーのノード",
+    "ko": "내 서버의 노드"
+  },
+  "Bowel Server sets up a Linux machine as a node, and it appears in every member's Bowel by itself.": {
+    "zh-Hant": "Bowel Server 把一台 Linux 機器設成節點，它會自動出現在每位成員的 Bowel 裡。",
+    "ja": "Bowel Server が Linux マシンをノードに設定し、全メンバーの Bowel に自動で表示されます。",
+    "ko": "Bowel Server가 Linux 서버를 노드로 설정하면 모든 구성원의 Bowel에 자동으로 나타납니다."
+  },
+  "Two kinds of node: VLESS with Reality, and Hysteria 2": {
+    "zh-Hant": "兩種節點：VLESS + Reality 和 Hysteria 2",
+    "ja": "2 種類のノード：VLESS + Reality と Hysteria 2",
+    "ko": "두 가지 노드: VLESS + Reality, Hysteria 2"
+  },
+  "Remove someone, and the servers stop taking them within about a minute": {
+    "zh-Hant": "移除成員後，伺服器約一分鐘內就不再接受對方的連線",
+    "ja": "メンバーを外すと、約 1 分でサーバーに接続できなくなります",
+    "ko": "구성원을 제거하면 약 1분 안에 서버 접속이 끊깁니다"
+  },
+  "Members can't reach the server's private network": {
+    "zh-Hant": "成員無法存取伺服器所在的內部網路",
+    "ja": "メンバーはサーバーの内部ネットワークに入れません",
+    "ko": "구성원은 서버의 내부 네트워크에 접근할 수 없습니다"
+  },
+  "Access rules": {
+    "zh-Hant": "存取規則",
+    "ja": "アクセスルール",
+    "ko": "접근 규칙"
+  },
+  "Block what you list, or open only what you list: by domain, IP range or app.": {
+    "zh-Hant": "封鎖清單上的內容，或只開放清單上的內容：可按網域、IP 範圍或 App 設定。",
+    "ja": "リストにあるものをブロック、またはリストにあるものだけを許可。ドメイン、IP 範囲、アプリで指定できます。",
+    "ko": "목록에 있는 것을 차단하거나 목록에 있는 것만 허용하세요. 도메인, IP 범위, 앱으로 지정합니다."
+  },
+  "In force on members' devices while Bowel is on": {
+    "zh-Hant": "Bowel 開啟時，在成員的裝置上生效",
+    "ja": "Bowel がオンの間、メンバーのデバイスで有効",
+    "ko": "Bowel이 켜져 있는 동안 구성원 기기에 적용"
+  },
+  "In force on your servers too": {
+    "zh-Hant": "在你們的伺服器上也生效",
+    "ja": "自社サーバーでも有効",
+    "ko": "여러분의 서버에도 적용"
+  },
+  "Help with every device": {
+    "zh-Hant": "協助每台裝置",
+    "ja": "すべてのデバイスを支援",
+    "ko": "모든 기기 지원"
+  },
+  "See which devices are online, pause or resume Bowel, change the mode, and diagnose or repair the network from the web.": {
+    "zh-Hant": "在網頁上查看哪些裝置在線、暫停或恢復 Bowel、切換模式，以及診斷或修復網路。",
+    "ja": "オンラインのデバイスを確認し、Bowel の一時停止や再開、モードの変更、ネットワークの診断や修復をウェブから行えます。",
+    "ko": "웹에서 온라인 기기를 확인하고, Bowel을 일시 중지하거나 재개하고, 모드를 바꾸고, 네트워크를 진단하거나 복구하세요."
+  },
+  "A usage log, if you want one": {
+    "zh-Hant": "使用記錄，需要時才開",
+    "ja": "利用記録は必要なときだけ",
+    "ko": "필요할 때만 사용 기록"
+  },
+  "Off until an admin turns it on. It holds domains, apps and traffic by the hour, never full addresses or content, and members are told.": {
+    "zh-Hant": "預設關閉，由管理員開啟。按小時記錄網域、App 和流量，不含完整網址或內容，並會告知成員。",
+    "ja": "管理者がオンにするまで記録しません。ドメイン、アプリ、通信量を 1 時間単位で残し、完全な URL や内容は含みません。メンバーにも通知されます。",
+    "ko": "관리자가 켜기 전까지는 꺼져 있습니다. 도메인, 앱, 트래픽을 시간 단위로 기록하며 전체 주소나 내용은 남기지 않고, 구성원에게 알립니다."
+  },
+  "Bowel Cloud and Bowel Pro for every member": {
+    "zh-Hant": "每位成員都有 Bowel Cloud 和 Bowel Pro",
+    "ja": "全メンバーに Bowel Cloud と Bowel Pro",
+    "ko": "모든 구성원에게 Bowel Cloud와 Bowel Pro"
+  },
+  "Encrypted sync, switching by Wi-Fi and steady exits, on all of their devices, for as long as the team subscribes.": {
+    "zh-Hant": "加密同步、按 Wi-Fi 切換和固定出口，在成員的所有裝置上都能用，只要團隊持續訂閱。",
+    "ja": "暗号化された同期、Wi-Fi ごとの切り替え、固定出口を、チームの契約中はメンバーの全デバイスで使えます。",
+    "ko": "팀이 구독하는 동안 암호화 동기화, Wi-Fi별 전환, 고정 출구를 구성원의 모든 기기에서 쓸 수 있습니다."
+  },
+  "Set up a team": {
+    "zh-Hant": "建立團隊",
+    "ja": "チームを作成",
+    "ko": "팀 만들기"
+  },
+  "One seat for each member, you included": {
+    "zh-Hant": "每位成員一個席位，包括你自己",
+    "ja": "メンバー 1 人につき 1 席（あなたも含む）",
+    "ko": "구성원 1명당 좌석 1개(본인 포함)"
+  },
+  "Up to 50 servers, and no limit on a member's own devices": {
+    "zh-Hant": "最多 50 台伺服器，成員自己的裝置不限數量",
+    "ja": "サーバーは 50 台まで、メンバー本人のデバイス数は無制限",
+    "ko": "서버 최대 50대, 구성원 본인의 기기 수는 제한 없음"
+  },
+  "Renews each month until you cancel": {
+    "zh-Hant": "每月續訂，直到你取消",
+    "ja": "解約するまで毎月更新",
+    "ko": "취소할 때까지 매월 갱신"
+  },
+  "Are servers included?": {
+    "zh-Hant": "包含伺服器嗎？",
+    "ja": "サーバーは含まれますか？",
+    "ko": "서버가 포함되나요?"
+  },
+  "No. Bowel Server is software for servers you rent or own. Without one, rules, devices and sync still work.": {
+    "zh-Hant": "不包含。Bowel Server 是裝在你們租用或自有伺服器上的軟體。沒有伺服器時，規則、裝置管理和同步仍可使用。",
+    "ja": "いいえ。Bowel Server は、借りている、または所有しているサーバーに入れるソフトウェアです。サーバーがなくても、ルール、デバイス管理、同期は使えます。",
+    "ko": "아니요. Bowel Server는 임대하거나 소유한 서버에 설치하는 소프트웨어입니다. 서버가 없어도 규칙, 기기 관리, 동기화는 쓸 수 있습니다."
+  },
+  "What does a server need?": {
+    "zh-Hant": "伺服器需要什麼條件？",
+    "ja": "サーバーの要件は？",
+    "ko": "서버 요구 사항은?"
+  },
+  "Linux with systemd, on amd64 or arm64, an address members can reach, and TCP and UDP port 443 free and open.": {
+    "zh-Hant": "帶 systemd 的 Linux（amd64 或 arm64）、成員連得到的位址，以及未被占用且已開放的 TCP 和 UDP 443 連接埠。",
+    "ja": "systemd のある Linux（amd64 または arm64）、メンバーが接続できるアドレス、空いていて開放された TCP と UDP の 443 番ポートが必要です。",
+    "ko": "systemd가 있는 Linux(amd64 또는 arm64), 구성원이 접속할 수 있는 주소, 비어 있고 열려 있는 TCP 및 UDP 443 포트가 필요합니다."
+  },
+  "What can admins see?": {
+    "zh-Hant": "管理員能看到什麼？",
+    "ja": "管理者には何が見えますか？",
+    "ko": "관리자는 무엇을 볼 수 있나요?"
+  },
+  "The name, system and state of members' devices, and the usage log if it is on. They can't see a member's own configuration.": {
+    "zh-Hant": "成員裝置的名稱、系統和狀態，以及開啟後的使用記錄。看不到成員自己的設定。",
+    "ja": "メンバーのデバイスの名前、OS、状態と、オンの場合は利用記録です。メンバー自身の設定は見えません。",
+    "ko": "구성원 기기의 이름, 시스템, 상태와, 켜져 있는 경우 사용 기록입니다. 구성원 본인의 설정은 볼 수 없습니다."
+  },
+  "Can a member get around the rules?": {
+    "zh-Hant": "成員能繞過規則嗎？",
+    "ja": "メンバーはルールを回避できますか？",
+    "ko": "구성원이 규칙을 우회할 수 있나요?"
+  },
+  "Yes, by quitting Bowel: the rules on a device work while Bowel is on. On your servers they always apply.": {
+    "zh-Hant": "可以，退出 Bowel 就行：裝置上的規則只在 Bowel 開啟時生效。在你們的伺服器上則始終生效。",
+    "ja": "はい。Bowel を終了すれば可能です。デバイスのルールは Bowel がオンの間だけ有効です。自社サーバー上では常に適用されます。",
+    "ko": "네, Bowel을 종료하면 가능합니다. 기기의 규칙은 Bowel이 켜져 있을 때만 적용됩니다. 여러분의 서버에서는 항상 적용됩니다."
+  },
+  "Keep your Bowel setup the same on every device, encrypted so only you can read it. For a team: nodes on your own servers and shared rules. Includes Bowel Pro.": {
+    "zh-Hant": "讓每台裝置的 Bowel 設定保持一致，加密後只有你能讀取。團隊還能使用自己伺服器上的節點和統一規則。包含 Bowel Pro。",
+    "ja": "すべてのデバイスで Bowel の設定を同じに保ち、暗号化するので読めるのはあなただけ。チームなら自社サーバーのノードと共通ルールも。Bowel Pro を含みます。",
+    "ko": "모든 기기의 Bowel 설정을 똑같이 유지하고, 암호화해 본인만 읽을 수 있습니다. 팀은 자체 서버의 노드와 공통 규칙도 쓸 수 있습니다. Bowel Pro 포함."
+  },
+  "Log in": {
+    "zh-Hant": "登入",
+    "ja": "ログイン",
+    "ko": "로그인"
+  },
+  "/ month": {
+    "zh-Hant": "/ 月",
+    "ja": "/ 月",
+    "ko": "/ 월"
+  },
+  "/ year": {
+    "zh-Hant": "/ 年",
+    "ja": "/ 年",
+    "ko": "/ 년"
+  },
+  "/ seat / month": {
+    "zh-Hant": "/ 席位 / 月",
+    "ja": "/ 席 / 月",
+    "ko": "/ 좌석 / 월"
+  },
+  "For you, or for your team.": {
+    "zh-Hant": "個人用，或團隊用。",
+    "ja": "あなたに。チームに。",
+    "ko": "나를 위해, 팀을 위해."
+  },
+  "Use the address you paid with. We email you a code, so there is no password to remember.": {
+    "zh-Hant": "使用付款時填寫的電子郵件。我們會寄驗證碼給你，不需要記密碼。",
+    "ja": "お支払いに使ったメールアドレスを入力してください。コードをメールで送るので、パスワードは要りません。",
+    "ko": "결제할 때 쓴 이메일을 입력하세요. 코드를 이메일로 보내 드리므로 비밀번호가 필요 없습니다."
   }
 }

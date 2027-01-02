@@ -67,10 +67,13 @@ These are optional and need an account on cloud.bowel.dev. Your traffic still ne
 | A team's name, its members' email addresses and roles, its rules, and its servers' addresses | Until the team is deleted |
 | What a team's admins changed | 1 year |
 | A team's usage records, only if an admin turns them on | 7, 30 or 90 days, as the team chose. 30 unless changed |
+| Each browser signed in to cloud.bowel.dev: its name and system, such as "Chrome · macOS", how you signed in, and when it was last used | Until you sign out there, or 30 days after you signed in |
 | The address a sign-in code was sent to | 1 day |
 | Your IP address and email address, to stop too many sign-in attempts | About an hour, then deleted within another hour |
 
 **Usage records** hold, for each hour: the member and the device, the domain, the app, how much data, and how often it was blocked. They never hold full web addresses or what is in a page. The team's admins can see them. Members are told on the invitation and in the app.
+
+If you sign in with Google, we ask Google only for your email address. Google learns that you signed in to Bowel Cloud.
 
 Cloudflare runs the service and stores the data, Resend sends the sign-in codes, and Stripe takes the payments. We don't sell this data or use it for advertising.
 
