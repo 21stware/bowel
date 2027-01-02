@@ -599,6 +599,10 @@ a.tile:hover .go { background: var(--accent); color: var(--accent-ink); }
 .plan h3 { font-size: 18px; color: var(--ink2); }
 .plan-price { margin: 14px 0 0; font: 780 clamp(38px, 5vw, 54px)/1 var(--display); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .plan .btn { width: 100%; margin-top: 28px; }
+.early-note, .early-price { display: none; }
+.early .early-note { display: block; max-width: 620px; margin: 28px auto 0; text-align: center; font-weight: 600; }
+.early .early-price { display: block; }
+.early .full-price { display: block; margin-top: 10px; font-size: .42em; font-weight: 600; letter-spacing: 0; color: var(--mute); text-decoration: line-through; }
 .buy-soon { display: flex; width: fit-content; margin: 28px auto 0; cursor: default; }
 #buy .fine { margin: 24px 0 0; }
 #buy .fine a { color: var(--ink2); text-underline-offset: 3px; }
