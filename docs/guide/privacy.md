@@ -1,10 +1,10 @@
 # Privacy policy
 
-This policy covers the Bowel apps and bowel.dev. Bowel is operated by Willingforce LLC, a limited liability company in New Mexico, USA ("we").
+This policy covers the Bowel apps, bowel.dev and cloud.bowel.dev. Bowel is operated by Willingforce LLC, a limited liability company in New Mexico, USA ("we").
 
-**We don't collect your data.** Bowel has no account, no analytics, no advertising and no crash reports sent to us. We run no proxy or VPN servers: your traffic goes to the nodes you add, never to us.
+**Bowel needs no account, and without one we don't collect your data.** There are no analytics, no advertising and no crash reports sent to us. [Bowel Cloud and Bowel Team](#bowel-cloud-and-bowel-team) are optional, have an account, and keep what is listed below. We run no proxy or VPN servers: your traffic goes to the nodes you add, never to us.
 
-**We don't sell, use or disclose to third parties any data that goes through the VPN, for any purpose.** We never receive it.
+**We don't sell, use or disclose to third parties any data that goes through the VPN, for any purpose.** We never receive it, except for the hourly summaries a team can turn on for its own members, described below.
 
 ## What stays on your device
 
@@ -51,6 +51,30 @@ When you activate a key, Bowel sends it to our server at pro.bowel.dev, with a n
 macOS and Android treat the name of a Wi-Fi network as a location, so switching by Wi-Fi asks for the location permission there. Bowel uses it only to read that name, which stays on your device.
 
 A steady exit measures where its node comes out: about every 10 minutes while it is on, and when a node is to stand in, Bowel opens Cloudflare's `cdn-cgi/trace` through that node. Cloudflare sees the node's address, not yours.
+
+## Bowel Cloud and Bowel Team
+
+These are optional and need an account on cloud.bowel.dev. Your traffic still never goes through us.
+
+| What we keep | How long |
+|---|---|
+| Your email address | Until you delete the account |
+| The state of your subscription, and Stripe's numbers for it, which don't say who you are | They stay after you delete the account. Stripe keeps its own payment records |
+| Each device's name, system and Bowel version, when it was last seen, whether Bowel is on and in which mode, and a number worked out from the device | Until you remove the device |
+| Your setup, encrypted on your device with your sync password. We can't read it | The last 30 versions |
+| The latest diagnosis of a device: what was checked and numbers, without node names or web addresses | Until the next one, or until you remove the device |
+| What you told a device to do from the web page | 7 days |
+| A team's name, its members' email addresses and roles, its rules, and its servers' addresses | Until the team is deleted |
+| What a team's admins changed | 1 year |
+| A team's usage records, only if an admin turns them on | 7, 30 or 90 days, as the team chose. 30 unless changed |
+| The address a sign-in code was sent to | 1 day |
+| Your IP address and email address, to stop too many sign-in attempts | About an hour, then deleted within another hour |
+
+**Usage records** hold, for each hour: the member and the device, the domain, the app, how much data, and how often it was blocked. They never hold full web addresses or what is in a page. The team's admins can see them. Members are told on the invitation and in the app.
+
+Cloudflare runs the service and stores the data, Resend sends the sign-in codes, and Stripe takes the payments. We don't sell this data or use it for advertising.
+
+When you delete your account or your team, the rest is removed from the service at once. If you were in someone else's team, its record of what admins changed keeps your email address for up to a year. Backups of the database may hold it for up to 30 more days.
 
 ## When you write to us
 

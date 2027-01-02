@@ -1894,20 +1894,10 @@
     "ja": "14 日以内に、購入時のアドレスから <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a> へメールをください。詳しくは<a href=\"/refund/\">返金ポリシー</a>をご覧ください。",
     "ko": "14일 이내에 구매할 때 쓴 주소로 <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a>에 메일을 보내 주세요. 자세한 내용은 <a href=\"/refund/\">환불 정책</a>에 있습니다."
   },
-  "For Bowel Pro bought on bowel.dev. Last changed January 1, 2027.": {
-    "zh-Hant": "適用於在 bowel.dev 購買的 Bowel Pro。最後更新：2027 年 1 月 1 日。",
-    "ja": "bowel.dev で購入した Bowel Pro に適用されます。最終更新：2027 年 1 月 1 日。",
-    "ko": "bowel.dev에서 구매한 Bowel Pro에 적용됩니다. 마지막 변경: 2027년 1월 1일."
-  },
   "Who sells it": {
     "zh-Hant": "賣方",
     "ja": "販売者",
     "ko": "판매자"
-  },
-  "Willingforce LLC, a limited liability company in New Mexico, USA (“we”). By buying Bowel Pro you agree to these terms.": {
-    "zh-Hant": "Willingforce LLC，美國新墨西哥州的有限責任公司（以下稱「我們」）。購買 Bowel Pro 即表示你同意這些條款。",
-    "ja": "Willingforce LLC（米国ニューメキシコ州の有限責任会社。以下「当社」）。Bowel Pro を購入すると、この条件に同意したことになります。",
-    "ko": "Willingforce LLC, 미국 뉴멕시코주의 유한책임회사(이하 ‘당사’). Bowel Pro를 구매하면 이 약관에 동의하는 것입니다."
   },
   "What you buy": {
     "zh-Hant": "你買的是什麼",
@@ -1939,30 +1929,15 @@
     "ja": "返金",
     "ko": "환불"
   },
-  "Within 14 days, for any reason. See the <a href=\"/refund/\">refund policy</a>.": {
-    "zh-Hant": "14 天內可退款，不問理由。見<a href=\"/refund/\">退款政策</a>。",
-    "ja": "14 日以内なら、理由を問わず返金します。<a href=\"/refund/\">返金ポリシー</a>をご覧ください。",
-    "ko": "14일 이내에는 이유와 상관없이 환불해 드립니다. <a href=\"/refund/\">환불 정책</a>을 참고하세요."
-  },
   "Using it lawfully": {
     "zh-Hant": "合法使用",
     "ja": "法律を守った利用",
     "ko": "법을 지키는 사용"
   },
-  "You are responsible for following the laws where you live and the terms of the networks and services you use. You may not buy or use Bowel Pro where US export or sanctions law forbids it.": {
-    "zh-Hant": "你有責任遵守所在地的法律，以及你使用的網路和服務的條款。美國出口管制或制裁法律禁止的情況下，不得購買或使用 Bowel Pro。",
-    "ja": "お住まいの地域の法律と、利用するネットワークやサービスの規約を守る責任は、ご自身にあります。米国の輸出規制や制裁に関する法律で禁じられている場合は、Bowel Pro を購入、使用できません。",
-    "ko": "거주하는 곳의 법과 이용하는 네트워크 및 서비스의 약관을 지킬 책임은 본인에게 있습니다. 미국의 수출 규제나 제재 관련 법이 금지하는 경우에는 Bowel Pro를 구매하거나 사용할 수 없습니다."
-  },
   "What we are responsible for": {
     "zh-Hant": "我們的責任",
     "ja": "当社の責任",
     "ko": "당사의 책임"
-  },
-  "We work to keep Bowel Pro doing what its page says, but can't promise it will never fail or suit every network. As far as the law allows, there are no other warranties, and what we owe you for any claim is at most what you paid. Your rights as a consumer where you live stay as they are.": {
-    "zh-Hant": "我們會努力讓 Bowel Pro 做到頁面上所說的，但無法保證它永不出錯，或適合每一種網路。在法律允許的範圍內，我們不提供其他保證；任何求償，我們的賠償以你支付的金額為上限。你在所在地享有的消費者權利不受影響。",
-    "ja": "Bowel Pro がページの説明どおりに動くよう努めますが、不具合が決して起きないことや、すべてのネットワークに合うことは保証できません。法律が認める範囲で、これ以外の保証はなく、当社の賠償はお支払い額を上限とします。お住まいの地域の消費者としての権利は変わりません。",
-    "ko": "당사는 Bowel Pro가 페이지의 설명대로 작동하도록 노력하지만, 절대 오류가 없거나 모든 네트워크에 맞는다고 보장할 수는 없습니다. 법이 허용하는 범위에서 그 밖의 보증은 없으며, 당사의 배상은 지불하신 금액을 한도로 합니다. 거주하는 곳에서 소비자로서 갖는 권리는 그대로 유지됩니다."
   },
   "Changes and law": {
     "zh-Hant": "變更與適用法律",
@@ -1973,11 +1948,6 @@
     "zh-Hant": "你的購買適用購買當天的條款。這些條款受美國新墨西哥州法律管轄，並同時適用你所在地法律給你的消費者保護。",
     "ja": "購入には、購入日の条件が適用されます。準拠法は米国ニューメキシコ州法で、お住まいの地域の法律による消費者保護も適用されます。",
     "ko": "구매에는 구매한 날의 약관이 적용됩니다. 이 약관은 미국 뉴멕시코주 법을 따르며, 거주하는 곳의 법이 정한 소비자 보호도 함께 적용됩니다."
-  },
-  "The terms for buying and using Bowel Pro: the license, the price, delivery, refunds and what we are responsible for.": {
-    "zh-Hant": "購買和使用 Bowel Pro 的條款：授權、價格、交付、退款，以及我們的責任。",
-    "ja": "Bowel Pro の購入と利用の条件：ライセンス、価格、お届け、返金、当社の責任。",
-    "ko": "Bowel Pro 구매와 사용 약관: 라이선스, 가격, 전달, 환불, 당사의 책임."
   },
   "You can have all your money back within 14 days of buying Bowel Pro. You don't have to give a reason.": {
     "zh-Hant": "購買 Bowel Pro 後 14 天內，可以全額退款，不需要說明理由。",
@@ -2033,11 +2003,6 @@
     "zh-Hant": "那些退款由 Apple 處理，請到 <a href=\"https://reportaproblem.apple.com\">reportaproblem.apple.com</a> 申請。",
     "ja": "返金は Apple が扱います。<a href=\"https://reportaproblem.apple.com\">reportaproblem.apple.com</a> で申請してください。",
     "ko": "환불은 Apple이 처리합니다. <a href=\"https://reportaproblem.apple.com\">reportaproblem.apple.com</a>에서 신청해 주세요."
-  },
-  "Bowel Pro can be refunded in full within 14 days of buying it, for any reason. How to ask, and when the money arrives.": {
-    "zh-Hant": "購買 Bowel Pro 後 14 天內可全額退款，不問理由。說明如何申請，以及款項何時到帳。",
-    "ja": "Bowel Pro は、購入から 14 日以内なら理由を問わず全額返金します。申し込み方法と返金の時期について。",
-    "ko": "Bowel Pro는 구매 후 14일 이내에 이유와 상관없이 전액 환불됩니다. 신청 방법과 환불 시기를 안내합니다."
   },
   "1 device": {
     "zh-Hant": "1 台裝置",
@@ -2113,11 +2078,6 @@
     "zh-Hant": "沒有啟用碼時，Bowel 的免費部分適用<a href=\"https://github.com/21stware/bowel/blob/main/LICENSE\">它自己的授權</a>。",
     "ja": "キーがない場合、Bowel の無料部分には<a href=\"https://github.com/21stware/bowel/blob/main/LICENSE\">別のライセンス</a>が適用されます。",
     "ko": "키가 없으면 Bowel의 무료 부분에는 <a href=\"https://github.com/21stware/bowel/blob/main/LICENSE\">별도의 라이선스</a>가 적용됩니다."
-  },
-  "For each key, US$9.99 for 1 device or US$19.99 for up to 5, paid once. Nothing renews. Stripe processes the payment, and any tax is shown before you pay.": {
-    "zh-Hant": "每個啟用碼的價格：1 台裝置 US$9.99，最多 5 台裝置 US$19.99。一次付清，不會自動續費。付款由 Stripe 處理，如有稅金，付款前會列出。",
-    "ja": "キー 1 つの価格は、1 台用が US$9.99、5 台用が US$19.99 です。買い切りで、自動更新はありません。支払いは Stripe が処理し、税金がかかる場合は支払いの前に表示されます。",
-    "ko": "키 하나의 가격은 기기 1대용 US$9.99, 최대 5대용 US$19.99입니다. 한 번만 결제하며 자동 갱신은 없습니다. 결제는 Stripe가 처리하고, 세금이 있으면 결제 전에 표시됩니다."
   },
   "We email your keys to the address you give at checkout, usually within minutes. If they haven't come after a day, write to us.": {
     "zh-Hant": "我們會把啟用碼寄到你結帳時填的信箱，通常幾分鐘內就會收到。過了一天還沒收到，請寫信給我們。",
@@ -2298,5 +2258,105 @@
     "zh-Hant": "範例：東京節點不通，由日本的另一個節點替補，不會改走新加坡節點",
     "ja": "例：東京のノードがつながらないとき、日本の別のノードが代わり、シンガポールのノードは使わない",
     "ko": "예: 도쿄 노드가 끊기면 일본의 다른 노드가 대신하고, 싱가포르 노드는 쓰지 않음"
+  },
+  "The terms for buying and using Bowel Pro, Bowel Cloud and Bowel Team: what you get, the price, renewal, refunds and what we are responsible for.": {
+    "zh-Hant": "購買和使用 Bowel Pro、Bowel Cloud 和 Bowel Team 的條款：內容、價格、續費、退款，以及我們的責任。",
+    "ja": "Bowel Pro、Bowel Cloud、Bowel Team の購入と利用の条件：内容、価格、更新、返金、当社の責任。",
+    "ko": "Bowel Pro, Bowel Cloud, Bowel Team의 구매와 사용 약관: 내용, 가격, 갱신, 환불, 당사의 책임."
+  },
+  "For Bowel Pro bought on bowel.dev, and Bowel Cloud and Bowel Team bought on cloud.bowel.dev. Last changed January 2, 2027.": {
+    "zh-Hant": "適用於在 bowel.dev 購買的 Bowel Pro，以及在 cloud.bowel.dev 購買的 Bowel Cloud 和 Bowel Team。最後更新：2027 年 1 月 2 日。",
+    "ja": "bowel.dev で購入した Bowel Pro と、cloud.bowel.dev で購入した Bowel Cloud、Bowel Team に適用されます。最終更新：2027 年 1 月 2 日。",
+    "ko": "bowel.dev에서 구매한 Bowel Pro와 cloud.bowel.dev에서 구매한 Bowel Cloud, Bowel Team에 적용됩니다. 마지막 변경: 2027년 1월 2일."
+  },
+  "Willingforce LLC, a limited liability company in New Mexico, USA (“we”). By buying any of them you agree to these terms.": {
+    "zh-Hant": "Willingforce LLC，美國新墨西哥州的有限責任公司（以下稱「我們」）。購買其中任何一項，即表示你同意這些條款。",
+    "ja": "Willingforce LLC（米国ニューメキシコ州の有限責任会社。以下「当社」）。いずれかを購入すると、この条件に同意したことになります。",
+    "ko": "Willingforce LLC, 미국 뉴멕시코주의 유한책임회사(이하 ‘당사’). 이 중 하나라도 구매하면 이 약관에 동의하는 것입니다."
+  },
+  "Bowel Pro: for each key, US$9.99 for 1 device or US$19.99 for up to 5, paid once. It doesn't renew. Stripe processes the payment, and any tax is shown before you pay.": {
+    "zh-Hant": "Bowel Pro：每個啟用碼 1 台裝置 US$9.99，最多 5 台裝置 US$19.99。一次付清，不會續費。付款由 Stripe 處理，如有稅金，付款前會列出。",
+    "ja": "Bowel Pro：キー 1 つにつき、1 台用が US$9.99、5 台用が US$19.99 です。買い切りで、更新はありません。支払いは Stripe が処理し、税金がかかる場合は支払いの前に表示されます。",
+    "ko": "Bowel Pro: 키 하나에 기기 1대용 US$9.99, 최대 5대용 US$19.99입니다. 한 번만 결제하며 갱신되지 않습니다. 결제는 Stripe가 처리하고, 세금이 있으면 결제 전에 표시됩니다."
+  },
+  "Bowel Pro, and the first payment for Bowel Cloud or Bowel Team, within 14 days for any reason. See the <a href=\"/refund/\">refund policy</a>.": {
+    "zh-Hant": "Bowel Pro，以及 Bowel Cloud 或 Bowel Team 的首次付款，14 天內可退款，不問理由。見<a href=\"/refund/\">退款政策</a>。",
+    "ja": "Bowel Pro と、Bowel Cloud または Bowel Team の初回の支払いは、14 日以内なら理由を問わず返金します。<a href=\"/refund/\">返金ポリシー</a>をご覧ください。",
+    "ko": "Bowel Pro와 Bowel Cloud 또는 Bowel Team의 첫 결제는 14일 이내에 이유와 상관없이 환불해 드립니다. <a href=\"/refund/\">환불 정책</a>을 참고하세요."
+  },
+  "We work to keep what we sell doing what its page says, but can't promise it will never fail or suit every network. As far as the law allows, there are no other warranties, and what we owe you for any claim is at most what you paid. Your rights as a consumer where you live stay as they are.": {
+    "zh-Hant": "我們會努力讓販售的產品做到頁面上所說的，但無法保證它永不出錯，或適合每一種網路。在法律允許的範圍內，我們不提供其他保證；任何求償，我們的賠償以你支付的金額為上限。你在所在地享有的消費者權利不受影響。",
+    "ja": "当社の製品がページの説明どおりに動くよう努めますが、不具合が決して起きないことや、すべてのネットワークに合うことは保証できません。法律が認める範囲で、これ以外の保証はなく、当社の賠償はお支払い額を上限とします。お住まいの地域の消費者としての権利は変わりません。",
+    "ko": "당사는 제품이 페이지의 설명대로 작동하도록 노력하지만, 절대 오류가 없거나 모든 네트워크에 맞는다고 보장할 수는 없습니다. 법이 허용하는 범위에서 그 밖의 보증은 없으며, 당사의 배상은 지불하신 금액을 한도로 합니다. 거주하는 곳에서 소비자로서 갖는 권리는 그대로 유지됩니다."
+  },
+  "You are responsible for following the laws where you live and the terms of the networks and services you use. You may not buy or use what we sell where US export or sanctions law forbids it.": {
+    "zh-Hant": "你有責任遵守所在地的法律，以及你使用的網路和服務的條款。美國出口管制或制裁法律禁止的情況下，不得購買或使用我們販售的產品。",
+    "ja": "お住まいの地域の法律と、利用するネットワークやサービスの規約を守る責任は、ご自身にあります。米国の輸出規制や制裁に関する法律で禁じられている場合は、当社の製品を購入、使用できません。",
+    "ko": "거주하는 곳의 법과 이용하는 네트워크 및 서비스의 약관을 지킬 책임은 본인에게 있습니다. 미국의 수출 규제나 제재 관련 법이 금지하는 경우에는 당사의 제품을 구매하거나 사용할 수 없습니다."
+  },
+  "Bowel Cloud and Bowel Team": {
+    "zh-Hant": "Bowel Cloud 和 Bowel Team",
+    "ja": "Bowel Cloud と Bowel Team",
+    "ko": "Bowel Cloud와 Bowel Team"
+  },
+  "Bowel Cloud is US$2.99 a month or US$24.99 a year, for one person. Bowel Team is US$5 a month for each seat. Both include Bowel Pro for as long as they are paid.": {
+    "zh-Hant": "Bowel Cloud 供一人使用，每月 US$2.99 或每年 US$24.99。Bowel Team 每個席位每月 US$5。付費期間都包含 Bowel Pro。",
+    "ja": "Bowel Cloud は 1 人用で、月額 US$2.99 または年額 US$24.99 です。Bowel Team は 1 席につき月額 US$5 です。どちらも、支払いが続いている間は Bowel Pro を含みます。",
+    "ko": "Bowel Cloud는 한 사람용으로 월 US$2.99 또는 연 US$24.99입니다. Bowel Team은 좌석당 월 US$5입니다. 둘 다 결제가 유지되는 동안 Bowel Pro를 포함합니다."
+  },
+  "They are subscriptions: they renew for the same period at the same price until you cancel. You can cancel at any time on cloud.bowel.dev, and keep what you paid for until the period ends.": {
+    "zh-Hant": "它們是訂閱：會以相同的價格和週期自動續費，直到你取消。你可以隨時在 cloud.bowel.dev 取消，並使用到已付費的週期結束。",
+    "ja": "どちらもサブスクリプションです。解約するまで、同じ期間、同じ価格で自動更新されます。cloud.bowel.dev でいつでも解約でき、支払い済みの期間が終わるまで使えます。",
+    "ko": "둘 다 구독이며, 해지할 때까지 같은 기간과 같은 가격으로 자동 갱신됩니다. cloud.bowel.dev에서 언제든지 해지할 수 있고, 결제한 기간이 끝날 때까지 쓸 수 있습니다."
+  },
+  "If a renewal can't be charged, the service goes on for 3 more days while the payment is tried again.": {
+    "zh-Hant": "續費扣款失敗時，服務會再延續 3 天，期間會重試扣款。",
+    "ja": "更新時の支払いができなかった場合、再試行の間、サービスはあと 3 日間続きます。",
+    "ko": "갱신 결제가 되지 않으면 다시 시도하는 동안 서비스가 3일 더 유지됩니다."
+  },
+  "If we raise a price, we email you at least 30 days before it applies to you.": {
+    "zh-Hant": "如果漲價，我們會在對你生效前至少 30 天寄電子郵件通知。",
+    "ja": "値上げする場合は、適用の 30 日以上前にメールでお知らせします。",
+    "ko": "가격을 올릴 때는 적용되기 최소 30일 전에 이메일로 알려 드립니다."
+  },
+  "Your setup is encrypted on your device with a sync password that only you know. We can't open it or reset the password, so keep a backup of your own.": {
+    "zh-Hant": "你的設定會在裝置上用只有你知道的同步密碼加密。我們打不開，也無法重設密碼，請自己保留一份備份。",
+    "ja": "設定は、ご自身だけが知る同期パスワードを使ってデバイス上で暗号化されます。当社は中身を見ることも、パスワードを再設定することもできません。ご自身でもバックアップを保管してください。",
+    "ko": "설정은 본인만 아는 동기화 비밀번호로 기기에서 암호화됩니다. 당사는 열어 볼 수도, 비밀번호를 재설정할 수도 없으니 직접 백업해 두세요."
+  },
+  "Neither includes internet access, servers or proxy nodes. Bowel Server is software that a team runs on servers of its own, and the team answers for how they are used.": {
+    "zh-Hant": "兩者都不包含上網服務、伺服器或代理節點。Bowel Server 是團隊在自己的伺服器上執行的軟體，如何使用由團隊負責。",
+    "ja": "どちらも、インターネット接続、サーバー、プロキシのノードは含みません。Bowel Server はチームが自分たちのサーバーで動かすソフトウェアで、その使い方にはチームが責任を負います。",
+    "ko": "둘 다 인터넷 접속, 서버, 프록시 노드는 포함하지 않습니다. Bowel Server는 팀이 자체 서버에서 실행하는 소프트웨어이며, 사용 방식에 대한 책임은 팀에 있습니다."
+  },
+  "A team's admins decide who has a seat, which sites are blocked and whether usage is recorded. Whoever turns recording on must tell the members, and have any consent the law asks for.": {
+    "zh-Hant": "團隊管理員決定誰有席位、封鎖哪些網站，以及是否記錄使用情況。開啟記錄的人必須告知成員，並取得法律要求的同意。",
+    "ja": "チームの管理者が、席の割り当て、ブロックするサイト、利用を記録するかどうかを決めます。記録を有効にする人は、メンバーに知らせ、法律で必要な同意を得なければなりません。",
+    "ko": "팀 관리자가 좌석, 차단할 사이트, 사용 기록 여부를 정합니다. 기록을 켜는 사람은 구성원에게 알리고 법이 요구하는 동의를 받아야 합니다."
+  },
+  "You can delete your account at any time on cloud.bowel.dev, after cancelling the subscription. The owner of a team deletes the team first.": {
+    "zh-Hant": "取消訂閱後，你可以隨時在 cloud.bowel.dev 刪除帳號。團隊擁有者要先刪除團隊。",
+    "ja": "サブスクリプションを解約した後は、cloud.bowel.dev でいつでもアカウントを削除できます。チームの所有者は、先にチームを削除してください。",
+    "ko": "구독을 해지한 뒤 cloud.bowel.dev에서 언제든지 계정을 삭제할 수 있습니다. 팀 소유자는 먼저 팀을 삭제해야 합니다."
+  },
+  "Bowel Pro, and the first payment for Bowel Cloud or Bowel Team, can be refunded in full within 14 days, for any reason. How to ask, and when the money arrives.": {
+    "zh-Hant": "Bowel Pro，以及 Bowel Cloud 或 Bowel Team 的首次付款，14 天內可全額退款，不問理由。說明如何申請，以及款項何時到帳。",
+    "ja": "Bowel Pro と、Bowel Cloud または Bowel Team の初回の支払いは、14 日以内なら理由を問わず全額返金します。申し込み方法と返金の時期について。",
+    "ko": "Bowel Pro와 Bowel Cloud 또는 Bowel Team의 첫 결제는 14일 이내에 이유와 상관없이 전액 환불됩니다. 신청 방법과 환불 시기를 안내합니다."
+  },
+  "You can have your first payment back within 14 days, for any reason. The subscription ends when we send the refund.": {
+    "zh-Hant": "首次付款 14 天內可以全額退款，不問理由。退款送出後，訂閱即終止。",
+    "ja": "初回の支払いは、14 日以内なら理由を問わず返金します。返金の手続きと同時に、サブスクリプションは終了します。",
+    "ko": "첫 결제는 14일 이내에 이유와 상관없이 돌려받을 수 있습니다. 환불을 보내면 구독은 종료됩니다."
+  },
+  "Renewals aren't refunded. Cancel at any time, and use what you paid for until the period ends.": {
+    "zh-Hant": "續費不退款。你可以隨時取消，並使用到已付費的週期結束。",
+    "ja": "更新分は返金しません。いつでも解約でき、支払い済みの期間が終わるまで使えます。",
+    "ko": "갱신 결제는 환불되지 않습니다. 언제든지 해지할 수 있고, 결제한 기간이 끝날 때까지 쓸 수 있습니다."
+  },
+  "We do refund a renewal if you were charged twice or didn't make the purchase, or if the service doesn't work as described and we can't fix it.": {
+    "zh-Hant": "但如果被重複扣款、不是你本人購買，或服務無法照說明運作而我們修不好，續費也會退款。",
+    "ja": "ただし、二重に請求されたとき、ご自身による購入ではないとき、サービスが説明どおりに動かず当社が直せないときは、更新分も返金します。",
+    "ko": "다만 두 번 결제되었거나 본인이 구매하지 않은 경우, 또는 서비스가 설명대로 작동하지 않고 당사가 고칠 수 없는 경우에는 갱신 결제도 환불합니다."
   }
 }
