@@ -70,16 +70,18 @@
   </div>
 </section>
 
-<section class="sec pro-sec" id="buy">
+<!-- The offer shows itself until data-early, and the page is the plain one after that: see site.js. -->
+<section class="sec pro-sec" id="buy" data-early="2027-02-01T04:59:00Z" data-code="EARLYBIRD">
   <div class="wrap">
     <div class="sec-head center">
       <h2 class="h2"><t>Pay once. Keep it.</t></h2>
       <p class="lede"><t>No subscription. Your money back within 14 days, for any reason.</t></p>
     </div>
+    <p class="early-note"><t>Early bird: 30% off until January 31, for the first 100 orders. The code <b>EARLYBIRD</b> is filled in when you pay.</t></p>
     <div class="plans">
       <div class="plan">
         <h3><t>1 device</t></h3>
-        <p class="plan-price">US$9.99</p>
+        <p class="plan-price"><span class="early-price">US$6.99</span> <span class="full-price">US$9.99</span></p>
         <!--plan:1--><a class="btn line lg" href="CHECKOUT1"><t>Buy now</t></a><!--/plan-->
         <ul class="points">
           <li><t>Everything in Bowel Pro</t></li>
@@ -88,7 +90,7 @@
       </div>
       <div class="plan best">
         <h3><t>Up to 5 devices</t></h3>
-        <p class="plan-price">US$19.99</p>
+        <p class="plan-price"><span class="early-price">US$13.99</span> <span class="full-price">US$19.99</span></p>
         <!--plan:5--><a class="btn primary lg" href="CHECKOUT5"><t>Buy now</t></a><!--/plan-->
         <ul class="points">
           <li><t>Everything in Bowel Pro</t></li>

@@ -44,6 +44,16 @@
     if (e.key === "theme") setTheme(picked() || (dark.matches ? "dark" : "light"));
   });
 
+  // An offer with an end: its prices show, and its code goes along to the
+  // checkout, until then.
+  document.querySelectorAll("[data-early]").forEach(function (s) {
+    if (!(Date.now() < Date.parse(s.dataset.early))) return;
+    s.classList.add("early");
+    s.querySelectorAll('a[href^="https://buy.stripe.com/"]').forEach(function (a) {
+      a.href += "&prefilled_promo_code=" + s.dataset.code;
+    });
+  });
+
   // Menus close on a click outside them and on Escape.
   var menus = document.querySelectorAll("details.lang, details.menu, details.dl-more");
   document.addEventListener("click", function (e) {
