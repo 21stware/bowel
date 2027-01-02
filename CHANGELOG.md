@@ -40,6 +40,15 @@
 - 系统为腾出空间清掉应用的文件后，设置和提供商会自动恢复
 - 在 Apple TV 上开启 VPN 要单独购买「Bowel for Apple TV」，一次付费，没有订阅；添加节点、看各个页面不用买。在 Apple TV、iPhone 或 iPad 上买都行，用同一个 Apple 账户的设备上都有效。它和「Bowel Pro」各买各的
 
+## [0.6.2] - 2027-01-02
+
+### Bowel Cloud 和 Bowel Team（macOS、Windows、Android）
+- 「设置」里可以登录 Bowel Cloud。它是可选的订阅，包含 Bowel Pro；不登录时，Bowel 和以前一样用，不需要账号
+- 配置同步：几台设备用同一份配置。配置在设备上用你的同步密码加密后才上传，我们看不到内容；忘了密码就打不开云端的版本
+- 在 [cloud.bowel.dev](https://cloud.bowel.dev) 上查看设备，暂停或恢复 Bowel、切换模式、诊断网络
+- Bowel Team 给团队用：席位、访问规则、自己服务器上的节点，以及可选的使用记录。团队打开使用记录时，应用里会写明记录什么、保留多久
+- 我们保存哪些数据、保存多久，见[隐私政策](https://bowel.dev/en/docs/privacy/)
+
 ## [0.6.1] - 2027-01-02
 
 ### Bowel Pro（macOS、Windows、Android）

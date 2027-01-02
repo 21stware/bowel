@@ -10,7 +10,7 @@ runs:
     - uses: actions/checkout@v7
       with:
         repository: 21stware/bowel-pro
-        ref: 1acfc02caf97b4d685bbad5361c6c831d06d8aba
+        ref: 783eb39ebecabe5416bf2ddad78b753d08a48883
         ssh-key: ${{ inputs.deploy-key }}
         persist-credentials: false
         path: .release-overlay
