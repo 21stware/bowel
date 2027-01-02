@@ -354,11 +354,6 @@
     "ja": "Android 8.0 以降。スマートフォン、タブレット、テレビに対応。",
     "ko": "Android 8.0 이상, 휴대폰, 태블릿, TV."
   },
-  "iOS is not released yet.": {
-    "zh-Hant": "iOS 版尚未推出。",
-    "ja": "iOS 版はまだリリースされていません。",
-    "ko": "iOS 버전은 아직 출시되지 않았습니다."
-  },
   "Get started with Bowel": {
     "zh-Hant": "開始使用 Bowel",
     "ja": "Bowel を使ってみる",
@@ -1769,11 +1764,6 @@
     "ja": "macOS、Windows、Android 向けの Bowel Pro",
     "ko": "macOS, Windows, Android용 Bowel Pro"
   },
-  "Your money back within 14 days, for any reason": {
-    "zh-Hant": "14 天內可全額退款，不問理由",
-    "ja": "14 日以内なら理由を問わず全額返金",
-    "ko": "14일 이내에는 이유와 상관없이 전액 환불"
-  },
   "Not on sale yet": {
     "zh-Hant": "尚未開賣",
     "ja": "まだ販売していません",
@@ -1788,11 +1778,6 @@
     "zh-Hant": "依 Wi-Fi 切換",
     "ja": "Wi-Fi ごとの切り替え",
     "ko": "Wi-Fi별 전환"
-  },
-  "Tell Bowel what to do on each network. When you join it, Bowel pauses, changes mode or gives a route group another node, and puts things back when you leave.": {
-    "zh-Hant": "替每個網路指定 Bowel 該怎麼做。連上時，Bowel 會暫停、換模式，或讓某個路由組改用別的節點；離開後再恢復原狀。",
-    "ja": "ネットワークごとに Bowel の動きを決めておけます。つなぐと、一時停止、モードの変更、ルートグループのノードの切り替えのいずれかを行い、離れると元に戻します。",
-    "ko": "네트워크마다 Bowel이 할 일을 정해 둡니다. 연결하면 일시 정지하거나, 모드를 바꾸거나, 라우트 그룹의 노드를 바꾸고, 네트워크를 떠나면 원래대로 되돌립니다."
   },
   "Office Wi-Fi": {
     "zh-Hant": "公司 Wi-Fi",
@@ -1908,11 +1893,6 @@
     "zh-Hant": "請在 14 天內，用購買時的信箱寫信到 <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a>。詳情見<a href=\"/refund/\">退款政策</a>。",
     "ja": "14 日以内に、購入時のアドレスから <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a> へメールをください。詳しくは<a href=\"/refund/\">返金ポリシー</a>をご覧ください。",
     "ko": "14일 이내에 구매할 때 쓴 주소로 <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a>에 메일을 보내 주세요. 자세한 내용은 <a href=\"/refund/\">환불 정책</a>에 있습니다."
-  },
-  "An example": {
-    "zh-Hant": "範例",
-    "ja": "例",
-    "ko": "예시"
   },
   "For Bowel Pro bought on bowel.dev. Last changed January 1, 2027.": {
     "zh-Hant": "適用於在 bowel.dev 購買的 Bowel Pro。最後更新：2027 年 1 月 1 日。",
@@ -2069,11 +2049,6 @@
     "ja": "5 台まで",
     "ko": "기기 최대 5대"
   },
-  "Paid once, no subscription": {
-    "zh-Hant": "一次付清，沒有訂閱",
-    "ja": "買い切り、サブスクリプションなし",
-    "ko": "한 번만 결제, 구독 없음"
-  },
   "Move it to a new device whenever you like": {
     "zh-Hant": "隨時可以換到新裝置",
     "ja": "新しいデバイスへいつでも移せます",
@@ -2159,16 +2134,6 @@
     "ja": "macOS、Windows、Android 向けの Bowel Pro。Wi-Fi ごとの切り替え、出口の固定、商用ライセンスが付いて、買い切り US$9.99 から。",
     "ko": "macOS, Windows, Android용 Bowel Pro는 Wi-Fi별 전환, 출구 고정, 상업용 라이선스를 제공합니다. US$9.99부터 한 번만 결제하세요."
   },
-  "Pause Bowel on your home Wi-Fi and resume when you leave. Set your own rules on macOS, Windows and Android.": {
-    "zh-Hant": "連上家裡的 Wi-Fi 就暫停 Bowel，出門後自動恢復。在 macOS、Windows 和 Android 上自訂切換規則。",
-    "ja": "自宅の Wi-Fi では Bowel を一時停止し、外出すると自動で再開。macOS、Windows、Android でルールを設定できます。",
-    "ko": "집 Wi-Fi에 연결하면 Bowel을 일시 정지하고 집을 나서면 자동으로 다시 시작합니다. macOS, Windows, Android에서 규칙을 직접 설정하세요."
-  },
-  "Commercial use included. One key per person.": {
-    "zh-Hant": "包含商業授權，每人一組啟用碼。",
-    "ja": "商用利用も可能です。キーは 1 人につき 1 つです。",
-    "ko": "상업적 이용이 가능합니다. 키는 1인당 하나씩 필요합니다."
-  },
   "A license for switching by Wi-Fi, steady exits, commercial use and updates to these features in Bowel for macOS, Windows and Android.": {
     "zh-Hant": "授權你在 macOS、Windows 和 Android 上使用 Bowel 的依 Wi-Fi 切換和固定出口功能，包含商業用途及這些功能的更新。",
     "ja": "macOS、Windows、Android 版 Bowel の Wi-Fi ごとの切り替えと出口の固定、その更新、商用利用を含むライセンスです。",
@@ -2189,34 +2154,149 @@
     "ja": "AI などのルートグループで、いつも同じノードを使います。Bowel が出口の地域を測定し、切り替えるのは同じ地域のノードだけです。",
     "ko": "AI 등 라우팅 그룹이 항상 같은 노드를 쓰게 합니다. Bowel이 출구 위치를 측정하고, 같은 지역의 노드로만 바꿉니다."
   },
-  "The node works": {
-    "zh-Hant": "節點正常",
-    "ja": "ノードが正常",
-    "ko": "노드가 정상일 때"
+  "Coming soon": {
+    "zh-Hant": "即將推出",
+    "ja": "近日公開",
+    "ko": "출시 예정"
   },
-  "Nothing changes, even if another is faster": {
-    "zh-Hant": "不換，就算有更快的節點",
-    "ja": "もっと速いノードがあっても変えません",
-    "ko": "더 빠른 노드가 있어도 바꾸지 않습니다"
+  "From US$9.99, paid once": {
+    "zh-Hant": "US$9.99 起，一次付清",
+    "ja": "US$9.99 から、買い切り",
+    "ko": "US$9.99부터, 한 번만 결제"
   },
-  "It goes down": {
-    "zh-Hant": "節點不通",
-    "ja": "ノードが応答しない",
-    "ko": "노드가 끊겼을 때"
+  "Pause, or use another node, on the networks you pick": {
+    "zh-Hant": "在你指定的網路上暫停，或換用別的節點",
+    "ja": "選んだネットワークで一時停止したり、別のノードを使ったり",
+    "ko": "고른 네트워크에서 일시 정지하거나 다른 노드를 사용"
   },
-  "Another node in the same region takes over": {
-    "zh-Hant": "換到同一地區的其他節點",
-    "ja": "同じ地域の別のノードに切り替えます",
-    "ko": "같은 지역의 다른 노드로 바꿉니다"
+  "Keep AI services on one node, in one region": {
+    "zh-Hant": "讓 AI 服務固定走同一個節點、同一個地區",
+    "ja": "AI サービスを、同じ地域の同じノードに固定",
+    "ko": "AI 서비스를 한 지역의 한 노드로 고정"
   },
-  "None in the region works": {
-    "zh-Hant": "同地區的節點都不通",
-    "ja": "同じ地域のノードがすべて使えない",
-    "ko": "같은 지역의 노드가 모두 끊겼을 때"
+  "See Bowel Pro": {
+    "zh-Hant": "了解 Bowel Pro",
+    "ja": "Bowel Pro を見る",
+    "ko": "Bowel Pro 보기"
   },
-  "The group stays where it is": {
-    "zh-Hant": "保持原樣，不換地區",
-    "ja": "そのまま。別の地域には切り替えません",
-    "ko": "그대로 둡니다. 다른 지역으로 바꾸지 않습니다"
+  "For iPhone and iPad.": {
+    "zh-Hant": "適用於 iPhone 和 iPad。",
+    "ja": "iPhone と iPad 向け。",
+    "ko": "iPhone 및 iPad용."
+  },
+  "iOS is coming soon.": {
+    "zh-Hant": "iOS 版即將推出。",
+    "ja": "iOS 版は近日公開です。",
+    "ko": "iOS 버전이 곧 출시됩니다."
+  },
+  "Set it once.": {
+    "zh-Hant": "設定一次，",
+    "ja": "一度の設定で、",
+    "ko": "한 번만 설정하면,"
+  },
+  "It follows you.": {
+    "zh-Hant": "到哪都跟著你。",
+    "ja": "どこでもついてくる。",
+    "ko": "어디서나 따라갑니다."
+  },
+  "Bowel changes with the Wi-Fi you join, and keeps your AI services on one steady exit.": {
+    "zh-Hant": "連上不同的 Wi-Fi，Bowel 自動跟著切換；AI 服務始終走同一個固定出口。",
+    "ja": "つないだ Wi-Fi に合わせて Bowel が切り替わり、AI サービスの出口はいつも同じまま。",
+    "ko": "연결한 Wi-Fi에 맞춰 Bowel이 바뀌고, AI 서비스의 출구는 한곳으로 고정됩니다."
+  },
+  "See prices": {
+    "zh-Hant": "查看價格",
+    "ja": "価格を見る",
+    "ko": "가격 보기"
+  },
+  "Tokyo 1": {
+    "zh-Hant": "東京 1",
+    "ja": "東京 1",
+    "ko": "도쿄 1"
+  },
+  "Your node, down for now": {
+    "zh-Hant": "你指定的節點，暫時不通",
+    "ja": "指定したノード。今はつながらない",
+    "ko": "지정한 노드, 지금은 끊김"
+  },
+  "Tokyo 2": {
+    "zh-Hant": "東京 2",
+    "ja": "東京 2",
+    "ko": "도쿄 2"
+  },
+  "Same region, stands in": {
+    "zh-Hant": "同一地區，暫時替補",
+    "ja": "同じ地域のノードが代わりに",
+    "ko": "같은 지역, 대신 연결"
+  },
+  "Singapore": {
+    "zh-Hant": "新加坡",
+    "ja": "シンガポール",
+    "ko": "싱가포르"
+  },
+  "Another region, not used": {
+    "zh-Hant": "其他地區，不會使用",
+    "ja": "別の地域なので使わない",
+    "ko": "다른 지역, 사용하지 않음"
+  },
+  "Tell Bowel what to do on each network. It puts things back when you leave.": {
+    "zh-Hant": "告訴 Bowel 在每個網路上該怎麼做，離開後會自動還原。",
+    "ja": "ネットワークごとの動作を決めておけば、離れたときに元へ戻ります。",
+    "ko": "네트워크마다 할 일을 정해 두면, 벗어날 때 원래대로 돌아갑니다."
+  },
+  "Pause or resume Bowel": {
+    "zh-Hant": "暫停或恢復 Bowel",
+    "ja": "Bowel を一時停止、再開",
+    "ko": "Bowel 일시 정지 또는 다시 시작"
+  },
+  "Change the mode": {
+    "zh-Hant": "切換模式",
+    "ja": "モードを変更",
+    "ko": "모드 변경"
+  },
+  "Give a route group another node": {
+    "zh-Hant": "讓路由組換用別的節點",
+    "ja": "ルートグループのノードを変更",
+    "ko": "라우트 그룹의 노드 변경"
+  },
+  "Yours to use at work": {
+    "zh-Hant": "工作上也能用",
+    "ja": "仕事でも使えます",
+    "ko": "업무에도 쓸 수 있습니다"
+  },
+  "Bowel Pro lets you use all of Bowel at work. A company needs one key for each person.": {
+    "zh-Hant": "買了 Bowel Pro，就能在工作上使用整個 Bowel。公司購買時，每人需要一個啟用碼。",
+    "ja": "Bowel Pro を購入すると、Bowel 全体を仕事で使えます。会社で使う場合は、1 人につき 1 つのキーが必要です。",
+    "ko": "Bowel Pro를 구매하면 Bowel 전체를 업무에 쓸 수 있습니다. 회사에서는 한 사람당 키가 하나씩 필요합니다."
+  },
+  "Pay once. Keep it.": {
+    "zh-Hant": "一次付清，一直能用。",
+    "ja": "一度の支払いで、ずっと使える。",
+    "ko": "한 번 결제하고 계속 사용하세요."
+  },
+  "No subscription. Your money back within 14 days, for any reason.": {
+    "zh-Hant": "沒有訂閱。14 天內不問理由，全額退款。",
+    "ja": "サブスクリプションなし。14 日以内なら理由を問わず返金します。",
+    "ko": "구독이 없습니다. 14일 이내에는 이유와 상관없이 환불해 드립니다."
+  },
+  "Everything in Bowel Pro": {
+    "zh-Hant": "Bowel Pro 的全部功能",
+    "ja": "Bowel Pro のすべての機能",
+    "ko": "Bowel Pro의 모든 기능"
+  },
+  "Your computers and your phone, with one key": {
+    "zh-Hant": "電腦和手機，共用一個啟用碼",
+    "ja": "パソコンもスマホも、キー 1 つで",
+    "ko": "컴퓨터와 휴대폰을 키 하나로"
+  },
+  "An example: Bowel pauses on the office Wi-Fi, streams through the Tokyo node at home, and uses your usual settings anywhere else": {
+    "zh-Hant": "範例：在公司 Wi-Fi 上暫停 Bowel，在家串流走東京節點，其他網路使用平常的設定",
+    "ja": "例：職場の Wi-Fi では一時停止、自宅では動画に東京のノード、そのほかではいつもの設定",
+    "ko": "예: 회사 Wi-Fi에서는 일시 정지, 집에서는 스트리밍에 도쿄 노드, 그 밖에서는 평소 설정"
+  },
+  "An example: the Tokyo node goes down, another node in Japan stands in, and a node in Singapore is not used": {
+    "zh-Hant": "範例：東京節點不通，由日本的另一個節點替補，不會改走新加坡節點",
+    "ja": "例：東京のノードがつながらないとき、日本の別のノードが代わり、シンガポールのノードは使わない",
+    "ko": "예: 도쿄 노드가 끊기면 일본의 다른 노드가 대신하고, 싱가포르 노드는 쓰지 않음"
   }
 }

@@ -16,58 +16,88 @@
 
 <main>
 
-<header class="page-head">
-  <div class="wrap buy">
+<section class="pro-hero stage">
+  <div class="wrap pro-top">
     <div>
-      <h1 class="h1">Bowel Pro</h1>
-      <p class="lede"><t>Pause Bowel on your home Wi-Fi and resume when you leave. Set your own rules on macOS, Windows and Android.</t></p>
+      <p class="pro-name">Bowel <b>Pro</b></p>
+      <h1 class="h1"><t>Set it once.</t> <br><t>It follows you.</t></h1>
+      <p class="lede"><t>Bowel changes with the Wi-Fi you join, and keeps your AI services on one steady exit.</t></p>
+      <div class="cta"><a class="btn primary lg" href="#buy"><t>See prices</t></a><span class="pro-from"><t>From US$9.99, paid once</t></span></div>
+      <p class="fine">macOS · Windows · Android</p>
     </div>
-    <div class="buy-card">
-      <div class="buy-plans">
-        <p class="buy-price"><b>US$9.99</b> <span><t>1 device</t></span><!--plan:1--><a class="btn line" href="CHECKOUT1"><t>Buy now</t></a><!--/plan--></p>
-        <p class="buy-price"><b>US$19.99</b> <span><t>Up to 5 devices</t></span><!--plan:5--><a class="btn primary" href="CHECKOUT5"><t>Buy now</t></a><!--/plan--></p>
-      </div>
-      <ul class="points">
-        <li><t>Commercial use included. One key per person.</t></li>
-        <li><t>Paid once, no subscription</t></li>
-        <li><t>Move it to a new device whenever you like</t></li>
-        <li><t>Your money back within 14 days, for any reason</t></li>
-      </ul>
-      <!--soon--><p class="btn line lg buy-soon"><t>Not on sale yet</t></p><!--/soon-->
-      <p class="fine"><a href="/terms/"><t>Terms of sale</t></a> · <a href="/refund/"><t>Refund policy</t></a></p>
+    <!-- The three networks light up in turn: style.css moves it, nothing else. -->
+    <div class="demo" role="img" t-aria-label="An example: Bowel pauses on the office Wi-Fi, streams through the Tokyo node at home, and uses your usual settings anywhere else">
+      <p class="demo-head"><t>Switch by Wi-Fi</t></p>
+      <div class="demo-net n1"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M3 9.2a13.5 13.5 0 0 1 18 0M6.4 12.9a8.5 8.5 0 0 1 11.2 0M9.7 16.4a3.6 3.6 0 0 1 4.6 0"/><circle cx="12" cy="19.4" r=".9" fill="currentColor"/></svg></span><span><b><t>Office Wi-Fi</t></b><small><t>Bowel pauses</t></small></span><i></i></div>
+      <div class="demo-net n2"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M3 9.2a13.5 13.5 0 0 1 18 0M6.4 12.9a8.5 8.5 0 0 1 11.2 0M9.7 16.4a3.6 3.6 0 0 1 4.6 0"/><circle cx="12" cy="19.4" r=".9" fill="currentColor"/></svg></span><span><b><t>Home Wi-Fi</t></b><small><t>Streaming uses the Tokyo node</t></small></span><i></i></div>
+      <div class="demo-net n3"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M3 9.2a13.5 13.5 0 0 1 18 0M6.4 12.9a8.5 8.5 0 0 1 11.2 0M9.7 16.4a3.6 3.6 0 0 1 4.6 0"/><circle cx="12" cy="19.4" r=".9" fill="currentColor"/></svg></span><span><b><t>Any other network</t></b><small><t>Your usual settings</t></small></span><i></i></div>
     </div>
   </div>
-</header>
+</section>
 
-<section class="sec" style="padding-top:96px">
+<section class="sec pro-sec">
   <div class="wrap">
     <h2 class="h2"><t>What you get</t></h2>
-    <div class="bento" style="margin-top:40px">
-      <div class="tile wide pro-first">
-        <div class="txt">
-          <p class="pro-when"><span class="tag-os">macOS · Windows · Android</span></p>
-          <h3><t>Switch by Wi-Fi</t></h3>
-          <p><t>Tell Bowel what to do on each network. When you join it, Bowel pauses, changes mode or gives a route group another node, and puts things back when you leave.</t></p>
+    <div class="bento pro-bento">
+      <div class="tile s7 pro-tall">
+        <span class="pro-ic"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.1 7-11.3A7 7 0 0 0 5 9.700C5 14.900 12 21 12 21z"/><path d="M9.300 9.800l2 2 3.600-3.800"/></svg></span>
+        <h3><t>Steady exit</t></h3>
+        <p><t>Keep AI or any other route group on one node. Bowel measures where it comes out, and only moves the group to a node in the same region.</t></p>
+        <div class="exit" role="img" t-aria-label="An example: the Tokyo node goes down, another node in Japan stands in, and a node in Singapore is not used">
+          <span class="exit-from"><t>AI services</t></span>
+          <ul>
+            <li class="down"><b><t>Tokyo 1</t></b><small><t>Your node, down for now</t></small></li>
+            <li class="on"><b><t>Tokyo 2</t></b><small><t>Same region, stands in</t></small></li>
+            <li class="off"><b><t>Singapore</t></b><small><t>Another region, not used</t></small></li>
+          </ul>
         </div>
-        <dl class="nets" t-aria-label="An example">
-          <div><dt><t>Office Wi-Fi</t></dt><dd><t>Bowel pauses</t></dd></div>
-          <div><dt><t>Home Wi-Fi</t></dt><dd><t>Streaming uses the Tokyo node</t></dd></div>
-          <div><dt><t>Any other network</t></dt><dd><t>Your usual settings</t></dd></div>
-        </dl>
       </div>
-      <div class="tile wide pro-first">
-        <div class="txt">
-          <p class="pro-when"><span class="tag-os">macOS · Windows · Android</span></p>
-          <h3><t>Steady exit</t></h3>
-          <p><t>Keep AI or any other route group on one node. Bowel measures where it comes out, and only moves the group to a node in the same region.</t></p>
-        </div>
-        <dl class="nets" t-aria-label="An example">
-          <div><dt><t>The node works</t></dt><dd><t>Nothing changes, even if another is faster</t></dd></div>
-          <div><dt><t>It goes down</t></dt><dd><t>Another node in the same region takes over</t></dd></div>
-          <div><dt><t>None in the region works</t></dt><dd><t>The group stays where it is</t></dd></div>
-        </dl>
+      <div class="tile s5">
+        <span class="pro-ic"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M3 9.2a13.5 13.5 0 0 1 18 0M6.4 12.9a8.5 8.5 0 0 1 11.2 0M9.7 16.4a3.6 3.6 0 0 1 4.6 0"/><circle cx="12" cy="19.4" r=".9" fill="currentColor"/></svg></span>
+        <h3><t>Switch by Wi-Fi</t></h3>
+        <p><t>Tell Bowel what to do on each network. It puts things back when you leave.</t></p>
+        <ul class="points">
+          <li><t>Pause or resume Bowel</t></li>
+          <li><t>Change the mode</t></li>
+          <li><t>Give a route group another node</t></li>
+        </ul>
+      </div>
+      <div class="tile s5 ink pro-work">
+        <span class="pro-ic"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3.500" y="7.500" width="17" height="12" rx="2.500"/><path d="M9 7.500V6a1.500 1.500 0 0 1 1.500-1.500h3A1.500 1.500 0 0 1 15 6v1.500M3.500 12.500h17"/></svg></span>
+        <div><h3><t>Yours to use at work</t></h3><p><t>Bowel Pro lets you use all of Bowel at work. A company needs one key for each person.</t></p></div>
       </div>
     </div>
+  </div>
+</section>
+
+<section class="sec pro-sec" id="buy">
+  <div class="wrap">
+    <div class="sec-head center">
+      <h2 class="h2"><t>Pay once. Keep it.</t></h2>
+      <p class="lede"><t>No subscription. Your money back within 14 days, for any reason.</t></p>
+    </div>
+    <div class="plans">
+      <div class="plan">
+        <h3><t>1 device</t></h3>
+        <p class="plan-price">US$9.99</p>
+        <!--plan:1--><a class="btn line lg" href="CHECKOUT1"><t>Buy now</t></a><!--/plan-->
+        <ul class="points">
+          <li><t>Everything in Bowel Pro</t></li>
+          <li><t>Move it to a new device whenever you like</t></li>
+        </ul>
+      </div>
+      <div class="plan best">
+        <h3><t>Up to 5 devices</t></h3>
+        <p class="plan-price">US$19.99</p>
+        <!--plan:5--><a class="btn primary lg" href="CHECKOUT5"><t>Buy now</t></a><!--/plan-->
+        <ul class="points">
+          <li><t>Everything in Bowel Pro</t></li>
+          <li><t>Your computers and your phone, with one key</t></li>
+        </ul>
+      </div>
+    </div>
+    <!--soon--><p class="btn line lg buy-soon"><t>Not on sale yet</t></p><!--/soon-->
+    <p class="fine center"><a href="/terms/"><t>Terms of sale</t></a> · <a href="/refund/"><t>Refund policy</t></a></p>
   </div>
 </section>
 
@@ -78,12 +108,12 @@
       <table>
         <thead><tr><td></td><th scope="col">Bowel</th><th scope="col">Bowel Pro</th></tr></thead>
         <tbody>
+          <tr><th scope="row"><t>Switch by Wi-Fi</t></th><td class="no"><t>No</t></td><td class="yes"><t>Yes</t></td></tr>
+          <tr><th scope="row"><t>Steady exit</t></th><td class="no"><t>No</t></td><td class="yes"><t>Yes</t></td></tr>
           <tr><th scope="row"><t>Subscriptions, nodes, route groups and rules</t></th><td class="yes"><t>Yes</t></td><td class="yes"><t>Yes</t></td></tr>
           <tr><th scope="row"><t>Skins and service packs</t></th><td class="yes"><t>Yes</t></td><td class="yes"><t>Yes</t></td></tr>
           <tr><th scope="row"><t>Viewing and rewriting requests, on a computer</t></th><td class="yes"><t>Yes</t></td><td class="yes"><t>Yes</t></td></tr>
           <tr><th scope="row"><t>Command line, Docker and the MCP server</t></th><td class="yes"><t>Yes</t></td><td class="yes"><t>Yes</t></td></tr>
-          <tr><th scope="row"><t>Switch by Wi-Fi</t></th><td class="no"><t>No</t></td><td class="yes"><t>Yes</t></td></tr>
-          <tr><th scope="row"><t>Steady exit</t></th><td class="no"><t>No</t></td><td class="yes"><t>Yes</t></td></tr>
         </tbody>
       </table>
     </div>
@@ -102,7 +132,7 @@
   </div>
 </section>
 
-<section class="sec" style="padding-top:110px;padding-bottom:140px">
+<section class="sec" style="padding-top:110px;padding-bottom:0">
   <div class="wrap">
     <h2 class="h2 center"><t>Questions</t></h2>
     <div class="faq">
@@ -114,6 +144,11 @@
       <details><summary><t>How do I get a refund?</t></summary><p><t>Write to <a href="mailto:support@willingforce.com">support@willingforce.com</a> within 14 days, from the address you bought with. The <a href="/refund/">refund policy</a> has the details.</t></p></details>
     </div>
   </div>
+</section>
+
+<section class="closing">
+  <h2 class="h2"><t>Set it once.</t> <t>It follows you.</t></h2>
+  <div class="cta" style="justify-content:center;margin-top:32px"><a class="btn primary lg" href="#buy"><t>See prices</t></a><a class="btn line lg" href="/download/"><t>Download Bowel</t></a></div>
 </section>
 </main>
 
